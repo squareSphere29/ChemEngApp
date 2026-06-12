@@ -1,0 +1,334 @@
+[
+  {
+    "name": "Length",
+    "baseUnit": "m",
+    "units": [
+      { "name": "Meter", "symbol": "m", "factorToBase": 1.0, "isSi": true },
+      { "name": "Kilometer", "symbol": "km", "factorToBase": 1000.0 },
+      { "name": "Centimeter", "symbol": "cm", "factorToBase": 0.01 },
+      { "name": "Millimeter", "symbol": "mm", "factorToBase": 0.001 },
+      { "name": "Micrometer", "symbol": "µm", "factorToBase": 1.0e-6 },
+      { "name": "Nanometer", "symbol": "nm", "factorToBase": 1.0e-9 },
+      { "name": "Inch", "symbol": "in", "factorToBase": 0.0254 },
+      { "name": "Foot", "symbol": "ft", "factorToBase": 0.3048 },
+      { "name": "Yard", "symbol": "yd", "factorToBase": 0.9144 },
+      { "name": "Mile", "symbol": "mi", "factorToBase": 1609.344 },
+      { "name": "Nautical mile", "symbol": "nmi", "factorToBase": 1852.0 }
+    ]
+  },
+  {
+    "name": "Area",
+    "baseUnit": "m²",
+    "units": [
+      { "name": "Square meter", "symbol": "m²", "factorToBase": 1.0, "isSi": true },
+      { "name": "Square kilometer", "symbol": "km²", "factorToBase": 1.0e6 },
+      { "name": "Square centimeter", "symbol": "cm²", "factorToBase": 1.0e-4 },
+      { "name": "Square millimeter", "symbol": "mm²", "factorToBase": 1.0e-6 },
+      { "name": "Square inch", "symbol": "in²", "factorToBase": 0.00064516 },
+      { "name": "Square foot", "symbol": "ft²", "factorToBase": 0.092903 },
+      { "name": "Hectare", "symbol": "ha", "factorToBase": 10000.0 },
+      { "name": "Acre", "symbol": "ac", "factorToBase": 4046.86 }
+    ]
+  },
+  {
+    "name": "Volume",
+    "baseUnit": "m³",
+    "units": [
+      { "name": "Cubic meter", "symbol": "m³", "factorToBase": 1.0, "isSi": true },
+      { "name": "Liter", "symbol": "L", "factorToBase": 0.001 },
+      { "name": "Milliliter", "symbol": "mL", "factorToBase": 1.0e-6 },
+      { "name": "Microliter", "symbol": "µL", "factorToBase": 1.0e-9 },
+      { "name": "Cubic centimeter", "symbol": "cm³", "factorToBase": 1.0e-6 },
+      { "name": "Cubic inch", "symbol": "in³", "factorToBase": 1.6387e-5 },
+      { "name": "Cubic foot", "symbol": "ft³", "factorToBase": 0.0283168 },
+      { "name": "Gallon (US)", "symbol": "gal", "factorToBase": 0.00378541 },
+      { "name": "Gallon (UK)", "symbol": "gal (UK)", "factorToBase": 0.00454609 },
+      { "name": "Barrel", "symbol": "bbl", "factorToBase": 0.158987 },
+      { "name": "Acre-foot", "symbol": "ac·ft", "factorToBase": 1233.48 }
+    ]
+  },
+  {
+    "name": "Mass",
+    "baseUnit": "kg",
+    "units": [
+      { "name": "Kilogram", "symbol": "kg", "factorToBase": 1.0, "isSi": true },
+      { "name": "Gram", "symbol": "g", "factorToBase": 0.001 },
+      { "name": "Milligram", "symbol": "mg", "factorToBase": 1.0e-6 },
+      { "name": "Microgram", "symbol": "µg", "factorToBase": 1.0e-9 },
+      { "name": "Metric ton", "symbol": "t", "factorToBase": 1000.0 },
+      { "name": "Pound mass", "symbol": "lbm", "factorToBase": 0.453592 },
+      { "name": "Ounce", "symbol": "oz", "factorToBase": 0.0283495 },
+      { "name": "Short ton", "symbol": "ton (US)", "factorToBase": 907.185 }
+    ]
+  },
+  {
+    "name": "Density",
+    "baseUnit": "kg/m³",
+    "units": [
+      { "name": "kg/m³", "symbol": "kg/m³", "factorToBase": 1.0, "isSi": true },
+      { "name": "g/cm³", "symbol": "g/cm³", "factorToBase": 1000.0 },
+      { "name": "g/L", "symbol": "g/L", "factorToBase": 1.0 },
+      { "name": "kg/L", "symbol": "kg/L", "factorToBase": 1000.0 },
+      { "name": "lbm/ft³", "symbol": "lbm/ft³", "factorToBase": 16.0185 },
+      { "name": "lbm/gal (US)", "symbol": "lbm/gal", "factorToBase": 119.826 },
+      { "name": "API gravity", "symbol": "°API", "factorToBase": 0.0, "offset": 1.0 }
+    ]
+  },
+  {
+    "name": "Pressure",
+    "baseUnit": "Pa",
+    "units": [
+      { "name": "Pascal", "symbol": "Pa", "factorToBase": 1.0, "isSi": true },
+      { "name": "Kilopascal", "symbol": "kPa", "factorToBase": 1000.0 },
+      { "name": "Megapascal", "symbol": "MPa", "factorToBase": 1.0e6 },
+      { "name": "Bar", "symbol": "bar", "factorToBase": 100000.0 },
+      { "name": "Millibar", "symbol": "mbar", "factorToBase": 100.0 },
+      { "name": "Atmosphere", "symbol": "atm", "factorToBase": 101325.0 },
+      { "name": "PSI", "symbol": "psi", "factorToBase": 6894.76 },
+      { "name": "Torr", "symbol": "torr", "factorToBase": 133.322 },
+      { "name": "mm Hg", "symbol": "mmHg", "factorToBase": 133.322 },
+      { "name": "in Hg", "symbol": "inHg", "factorToBase": 3386.39 },
+      { "name": "in H₂O", "symbol": "inH₂O", "factorToBase": 249.089 },
+      { "name": "cm H₂O", "symbol": "cmH₂O", "factorToBase": 98.0665 }
+    ]
+  },
+  {
+    "name": "Temperature",
+    "baseUnit": "K",
+    "units": [
+      { "name": "Kelvin", "symbol": "K", "factorToBase": 1.0, "offset": 0.0, "isSi": true },
+      { "name": "Celsius", "symbol": "°C", "factorToBase": 1.0, "offset": -273.15 },
+      { "name": "Fahrenheit", "symbol": "°F", "factorToBase": 0.5555556, "offset": -459.67 },
+      { "name": "Rankine", "symbol": "°R", "factorToBase": 0.5555556, "offset": 0.0 }
+    ]
+  },
+  {
+    "name": "Dynamic Viscosity",
+    "baseUnit": "Pa·s",
+    "units": [
+      { "name": "Pa·s", "symbol": "Pa·s", "factorToBase": 1.0, "isSi": true },
+      { "name": "Millipascal·second", "symbol": "mPa·s", "factorToBase": 0.001 },
+      { "name": "Poise", "symbol": "P", "factorToBase": 0.1 },
+      { "name": "Centipoise", "symbol": "cP", "factorToBase": 0.001 },
+      { "name": "lbm/(ft·s)", "symbol": "lbm/(ft·s)", "factorToBase": 1.48816 },
+      { "name": "Reyn", "symbol": "reyn", "factorToBase": 6894.76 }
+    ]
+  },
+  {
+    "name": "Kinematic Viscosity",
+    "baseUnit": "m²/s",
+    "units": [
+      { "name": "m²/s", "symbol": "m²/s", "factorToBase": 1.0, "isSi": true },
+      { "name": "Stokes", "symbol": "St", "factorToBase": 1.0e-4 },
+      { "name": "Centistokes", "symbol": "cSt", "factorToBase": 1.0e-6 },
+      { "name": "ft²/s", "symbol": "ft²/s", "factorToBase": 0.092903 }
+    ]
+  },
+  {
+    "name": "Velocity",
+    "baseUnit": "m/s",
+    "units": [
+      { "name": "m/s", "symbol": "m/s", "factorToBase": 1.0, "isSi": true },
+      { "name": "km/h", "symbol": "km/h", "factorToBase": 0.277778 },
+      { "name": "cm/s", "symbol": "cm/s", "factorToBase": 0.01 },
+      { "name": "mm/s", "symbol": "mm/s", "factorToBase": 0.001 },
+      { "name": "ft/s", "symbol": "ft/s", "factorToBase": 0.3048 },
+      { "name": "ft/min", "symbol": "ft/min", "factorToBase": 0.00508 },
+      { "name": "mph", "symbol": "mph", "factorToBase": 0.44704 },
+      { "name": "knot", "symbol": "kn", "factorToBase": 0.514444 }
+    ]
+  },
+  {
+    "name": "Volumetric Flow",
+    "baseUnit": "m³/s",
+    "units": [
+      { "name": "m³/s", "symbol": "m³/s", "factorToBase": 1.0, "isSi": true },
+      { "name": "L/s", "symbol": "L/s", "factorToBase": 0.001 },
+      { "name": "L/min", "symbol": "LPM", "factorToBase": 1.6667e-5 },
+      { "name": "mL/min", "symbol": "mL/min", "factorToBase": 1.6667e-8 },
+      { "name": "m³/h", "symbol": "m³/h", "factorToBase": 0.000277778 },
+      { "name": "cm³/h", "symbol": "cm³/h", "factorToBase": 2.7778e-10 },
+      { "name": "GPM (US)", "symbol": "gpm", "factorToBase": 6.309e-5 },
+      { "name": "CFS", "symbol": "ft³/s", "factorToBase": 0.0283168 },
+      { "name": "CFM", "symbol": "ft³/min", "factorToBase": 0.000471947 },
+      { "name": "bbl/h", "symbol": "bbl/h", "factorToBase": 4.4163e-5 },
+      { "name": "bbl/day", "symbol": "bbl/d", "factorToBase": 1.8401e-6 }
+    ]
+  },
+  {
+    "name": "Mass Flow",
+    "baseUnit": "kg/s",
+    "units": [
+      { "name": "kg/s", "symbol": "kg/s", "factorToBase": 1.0, "isSi": true },
+      { "name": "kg/min", "symbol": "kg/min", "factorToBase": 0.0166667 },
+      { "name": "kg/h", "symbol": "kg/h", "factorToBase": 0.000277778 },
+      { "name": "g/s", "symbol": "g/s", "factorToBase": 0.001 },
+      { "name": "g/min", "symbol": "g/min", "factorToBase": 1.6667e-5 },
+      { "name": "lbm/s", "symbol": "lbm/s", "factorToBase": 0.453592 },
+      { "name": "lbm/min", "symbol": "lbm/min", "factorToBase": 0.00755987 },
+      { "name": "lbm/h", "symbol": "lbm/h", "factorToBase": 0.000126 },
+      { "name": "ton/h", "symbol": "t/h", "factorToBase": 0.277778 }
+    ]
+  },
+  {
+    "name": "Force",
+    "baseUnit": "N",
+    "units": [
+      { "name": "Newton", "symbol": "N", "factorToBase": 1.0, "isSi": true },
+      { "name": "Kilonewton", "symbol": "kN", "factorToBase": 1000.0 },
+      { "name": "Millinewton", "symbol": "mN", "factorToBase": 0.001 },
+      { "name": "Pound-force", "symbol": "lbf", "factorToBase": 4.44822 },
+      { "name": "Kilogram-force", "symbol": "kgf", "factorToBase": 9.80665 },
+      { "name": "Dyne", "symbol": "dyn", "factorToBase": 1.0e-5 },
+      { "name": "Kip", "symbol": "kip", "factorToBase": 4448.22 }
+    ]
+  },
+  {
+    "name": "Energy",
+    "baseUnit": "J",
+    "units": [
+      { "name": "Joule", "symbol": "J", "factorToBase": 1.0, "isSi": true },
+      { "name": "Kilojoule", "symbol": "kJ", "factorToBase": 1000.0 },
+      { "name": "Megajoule", "symbol": "MJ", "factorToBase": 1.0e6 },
+      { "name": "Gigajoule", "symbol": "GJ", "factorToBase": 1.0e9 },
+      { "name": "Calorie", "symbol": "cal", "factorToBase": 4.184 },
+      { "name": "Kilocalorie", "symbol": "kcal", "factorToBase": 4184.0 },
+      { "name": "BTU", "symbol": "Btu", "factorToBase": 1055.06 },
+      { "name": "Therm", "symbol": "thm", "factorToBase": 1.055e8 },
+      { "name": "kWh", "symbol": "kWh", "factorToBase": 3.6e6 },
+      { "name": "Electronvolt", "symbol": "eV", "factorToBase": 1.602e-19 },
+      { "name": "ft·lbf", "symbol": "ft·lbf", "factorToBase": 1.35582 }
+    ]
+  },
+  {
+    "name": "Power",
+    "baseUnit": "W",
+    "units": [
+      { "name": "Watt", "symbol": "W", "factorToBase": 1.0, "isSi": true },
+      { "name": "Kilowatt", "symbol": "kW", "factorToBase": 1000.0 },
+      { "name": "Megawatt", "symbol": "MW", "factorToBase": 1.0e6 },
+      { "name": "Gigawatt", "symbol": "GW", "factorToBase": 1.0e9 },
+      { "name": "Horsepower (metric)", "symbol": "hp", "factorToBase": 735.499 },
+      { "name": "Horsepower (US)", "symbol": "hp (US)", "factorToBase": 745.7 },
+      { "name": "BTU/h", "symbol": "Btu/h", "factorToBase": 0.293071 },
+      { "name": "Refrigeration ton", "symbol": "RT", "factorToBase": 3516.85 },
+      { "name": "ft·lbf/s", "symbol": "ft·lbf/s", "factorToBase": 1.35582 }
+    ]
+  },
+  {
+    "name": "Heat Flux",
+    "baseUnit": "W/m²",
+    "units": [
+      { "name": "W/m²", "symbol": "W/m²", "factorToBase": 1.0, "isSi": true },
+      { "name": "kW/m²", "symbol": "kW/m²", "factorToBase": 1000.0 },
+      { "name": "Btu/(h·ft²)", "symbol": "Btu/(h·ft²)", "factorToBase": 3.15459 },
+      { "name": "cal/(s·cm²)", "symbol": "cal/(s·cm²)", "factorToBase": 41868.0 },
+      { "name": "J/(s·m²)", "symbol": "J/(s·m²)", "factorToBase": 1.0 }
+    ]
+  },
+  {
+    "name": "Thermal Conductivity",
+    "baseUnit": "W/(m·K)",
+    "units": [
+      { "name": "W/(m·K)", "symbol": "W/(m·K)", "factorToBase": 1.0, "isSi": true },
+      { "name": "W/(m·°C)", "symbol": "W/(m·°C)", "factorToBase": 1.0 },
+      { "name": "Btu/(h·ft·°F)", "symbol": "Btu/(h·ft·°F)", "factorToBase": 1.73073 },
+      { "name": "kcal/(h·m·°C)", "symbol": "kcal/(h·m·°C)", "factorToBase": 1.163 }
+    ]
+  },
+  {
+    "name": "Heat Transfer Coefficient",
+    "baseUnit": "W/(m²·K)",
+    "units": [
+      { "name": "W/(m²·K)", "symbol": "W/(m²·K)", "factorToBase": 1.0, "isSi": true },
+      { "name": "Btu/(h·ft²·°F)", "symbol": "Btu/(h·ft²·°F)", "factorToBase": 5.67826 },
+      { "name": "kcal/(h·m²·°C)", "symbol": "kcal/(h·m²·°C)", "factorToBase": 1.163 }
+    ]
+  },
+  {
+    "name": "Specific Heat",
+    "baseUnit": "J/(kg·K)",
+    "units": [
+      { "name": "J/(kg·K)", "symbol": "J/(kg·K)", "factorToBase": 1.0, "isSi": true },
+      { "name": "kJ/(kg·K)", "symbol": "kJ/(kg·K)", "factorToBase": 1000.0 },
+      { "name": "Btu/(lbm·°F)", "symbol": "Btu/(lbm·°F)", "factorToBase": 4186.8 },
+      { "name": "kcal/(kg·°C)", "symbol": "kcal/(kg·°C)", "factorToBase": 4184.0 }
+    ]
+  },
+  {
+    "name": "Surface Tension",
+    "baseUnit": "N/m",
+    "units": [
+      { "name": "N/m", "symbol": "N/m", "factorToBase": 1.0, "isSi": true },
+      { "name": "mN/m", "symbol": "mN/m", "factorToBase": 0.001 },
+      { "name": "dyn/cm", "symbol": "dyn/cm", "factorToBase": 0.001 }
+    ]
+  },
+  {
+    "name": "Concentration",
+    "baseUnit": "mol/m³",
+    "units": [
+      { "name": "mol/m³", "symbol": "mol/m³", "factorToBase": 1.0, "isSi": true },
+      { "name": "mol/L", "symbol": "mol/L", "factorToBase": 1000.0 },
+      { "name": "Molar", "symbol": "M", "factorToBase": 1000.0 },
+      { "name": "Millimolar", "symbol": "mM", "factorToBase": 1.0 },
+      { "name": "Micromolar", "symbol": "µM", "factorToBase": 0.001 },
+      { "name": "Parts per million", "symbol": "ppm", "factorToBase": 0.001 },
+      { "name": "Parts per billion", "symbol": "ppb", "factorToBase": 1.0e-6 }
+    ]
+  },
+  {
+    "name": "Molar Flow",
+    "baseUnit": "mol/s",
+    "units": [
+      { "name": "mol/s", "symbol": "mol/s", "factorToBase": 1.0, "isSi": true },
+      { "name": "kmol/s", "symbol": "kmol/s", "factorToBase": 1000.0 },
+      { "name": "kmol/h", "symbol": "kmol/h", "factorToBase": 0.277778 },
+      { "name": "lbmol/h", "symbol": "lbmol/h", "factorToBase": 0.126 },
+      { "name": "lbmol/s", "symbol": "lbmol/s", "factorToBase": 453.592 }
+    ]
+  },
+  {
+    "name": "Frequency",
+    "baseUnit": "Hz",
+    "units": [
+      { "name": "Hertz", "symbol": "Hz", "factorToBase": 1.0, "isSi": true },
+      { "name": "Kilohertz", "symbol": "kHz", "factorToBase": 1000.0 },
+      { "name": "Megahertz", "symbol": "MHz", "factorToBase": 1.0e6 },
+      { "name": "Gigahertz", "symbol": "GHz", "factorToBase": 1.0e9 },
+      { "name": "rpm", "symbol": "rpm", "factorToBase": 0.0166667 }
+    ]
+  },
+  {
+    "name": "Angle",
+    "baseUnit": "rad",
+    "units": [
+      { "name": "Radian", "symbol": "rad", "factorToBase": 1.0, "isSi": true },
+      { "name": "Degree", "symbol": "°", "factorToBase": 0.0174533 },
+      { "name": "Gradian", "symbol": "grad", "factorToBase": 0.015708 }
+    ]
+  },
+  {
+    "name": "Time",
+    "baseUnit": "s",
+    "units": [
+      { "name": "Second", "symbol": "s", "factorToBase": 1.0, "isSi": true },
+      { "name": "Millisecond", "symbol": "ms", "factorToBase": 0.001 },
+      { "name": "Microsecond", "symbol": "µs", "factorToBase": 1.0e-6 },
+      { "name": "Minute", "symbol": "min", "factorToBase": 60.0 },
+      { "name": "Hour", "symbol": "h", "factorToBase": 3600.0 },
+      { "name": "Day", "symbol": "d", "factorToBase": 86400.0 },
+      { "name": "Week", "symbol": "wk", "factorToBase": 604800.0 },
+      { "name": "Year (365 days)", "symbol": "yr", "factorToBase": 3.1536e7 }
+    ]
+  },
+  {
+    "name": "Acceleration",
+    "baseUnit": "m/s²",
+    "units": [
+      { "name": "m/s²", "symbol": "m/s²", "factorToBase": 1.0, "isSi": true },
+      { "name": "Standard gravity", "symbol": "g", "factorToBase": 9.80665 },
+      { "name": "ft/s²", "symbol": "ft/s²", "factorToBase": 0.3048 }
+    ]
+  }
+]
