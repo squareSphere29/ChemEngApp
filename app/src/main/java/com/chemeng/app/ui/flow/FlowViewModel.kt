@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.chemeng.app.data.conversion.ConversionUnit
 import com.chemeng.app.data.conversion.UnitConverter
 import com.chemeng.app.data.flow.Colebrook
+import com.chemeng.app.data.flow.CompressorFormulas
+import com.chemeng.app.data.flow.PumpFormulas
+import com.chemeng.app.data.flow.RestrictionFormulas
+import com.chemeng.app.data.flow.ValveFormulas
 import com.chemeng.app.data.fluid.FluidDefaults
 import com.chemeng.app.data.fluid.FluidPreset
 import com.chemeng.app.data.settings.UserPreferences
@@ -223,7 +227,8 @@ object PumpUnits {
     val basePress = pressUnits.first()
     val tempUnits = listOf(
         ConversionUnit("\u00b0C", "\u00b0C", 1.0, isSi = true),
-        ConversionUnit("\u00b0F", "\u00b0F", 0.555556)
+        ConversionUnit("\u00b0F", "\u00b0F", 0.555556),
+        ConversionUnit("K", "K", 1.0)
     )
     val baseTemp = tempUnits.first()
 }
@@ -1060,12 +1065,17 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
         val base = getDensity(s)
         if (s.flowMedium != FlowMedium.GAS) return base
         if (base <= 0) return 0.0
-        val p1Bar = s.gasInletPressure.toDoubleOrNull() ?: return base
+        
+        val p1Bar = s.gasInletPressure.toDoubleOrNull() ?: 1.01325
         val pRefBar = 1.01325
         val preset = s.presets.find { it.name == s.selectedPresetName }
-        val tRefK = (s.gasTempOverride.toDoubleOrNull() ?: preset?.temperatureC ?: 20.0) + 273.15
-        val t1K = tRefK
-        return base * (p1Bar / pRefBar) * (tRefK / t1K) / getGasZ(s)
+        val tRefC = preset?.temperatureC ?: 20.0
+        val tActualC = s.gasTempOverride.toDoubleOrNull() ?: tRefC
+        val tRefK = tRefC + 273.15
+        val tActualK = tActualC + 273.15
+        val z = getGasZ(s)
+        
+        return base * (p1Bar / pRefBar) * (tRefK / tActualK) / z
     }
 
     private fun getViscosity(s: FlowUiState): Double {
@@ -1111,15 +1121,15 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val P_hyd = rho * g * Qm3s * Hm / 1000.0
-        val P_shaft = if (eta > 0) P_hyd / eta else 0.0
+        val P_hyd = PumpFormulas.hydraulicPower(rho, g, Qm3s, Hm)
+        val P_shaft = PumpFormulas.shaftPower(P_hyd, eta)
         val pAtmBar = s.atmosphericPressure.toDoubleOrNull() ?: 1.01325
         val pVapBar = getVaporPressureBar(s)
         val z = s.suctionElevation.toDoubleOrNull() ?: 0.0
         val hf = s.suctionFrictionLoss.toDoubleOrNull() ?: 0.0
         val pAtmPa = pAtmBar * 1e5
         val pVapPa = pVapBar * 1e5
-        val npshaVal = (pAtmPa - pVapPa) / (rho * g) + z - hf
+        val npshaVal = PumpFormulas.npsha(pAtmPa, pVapPa, rho, g, z, hf)
 
         _pumpState.value = s.copy(
             hydraulicPower = formatSci(P_hyd),
@@ -1152,17 +1162,21 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
         val gamma = s.gamma.toDoubleOrNull() ?: 1.4
         val Z = s.compressibilityZ.toDoubleOrNull() ?: 1.0
         val eta = (s.isentropicEff.toDoubleOrNull() ?: 85.0) / 100.0
-        val T1K = if (s.tempUnit.symbol.contains("F")) (T1 - 32.0) * 5.0 / 9.0 + 273.15 else T1 + 273.15
-        val exponent = (gamma - 1.0) / gamma
-        val T2K = T1K * PR.pow(exponent)
-        val T2C = T2K - 273.15
+        val T1K = when {
+            s.tempUnit.name == "K" -> T1
+            s.tempUnit.symbol.contains("F") -> (T1 - 32.0) * 5.0 / 9.0 + 273.15
+            else -> T1 + 273.15
+        }
+        val T2K = CompressorFormulas.dischargeTemperature(T1K, PR, gamma)
 
-        val powerW = if (eta > 0 && gamma != 1.0) {
-            (Z * P1Pa * Qm3s * gamma / (eta * (gamma - 1.0))) * (PR.pow(exponent) - 1.0)
-        } else 0.0
+        val powerW = CompressorFormulas.isentropicPower(Z, P1Pa, Qm3s, gamma, eta, PR)
         val powerKW = powerW / 1000.0
 
-        val t2Fmt = if (s.tempUnit.symbol.contains("F")) T2C * 9.0 / 5.0 + 32.0 else T2C
+        val t2Fmt = when {
+            s.tempUnit.name == "K" -> T2K
+            s.tempUnit.symbol.contains("F") -> (T2K - 273.15) * 9.0 / 5.0 + 32.0
+            else -> T2K - 273.15
+        }
         _pumpState.value = s.copy(
             dischargeTemperature = formatSci(t2Fmt),
             compressorPower = formatSci(powerKW),
@@ -1182,26 +1196,26 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
                 val qM3s = UnitConverter.convert(Q, s.valveFlowUnit, FlowUnits.baseVolumetric)
                 val qGpm = qM3s / 0.00006309
                 val dPsi = dP * 14.5038
-                if (dPsi <= 0) null else qGpm * kotlin.math.sqrt(sg / dPsi)
+                if (dPsi <= 0) null else ValveFormulas.cvLiquid(qGpm, sg, dPsi)
             }
             ValveFluidType.GAS -> {
                 val P1 = s.valveInletP.toDoubleOrNull() ?: return
                 val qM3s = UnitConverter.convert(Q, s.valveFlowUnit, FlowUnits.baseVolumetric)
                 val qScfh = qM3s / 7.8658e-6
                 val dPsi = dP * 14.5038
-                val p2Psi = (P1 - dP) * 14.5038
+                val p1Psi = P1 * 14.5038
                 val tR = (s.valveInletT.toDoubleOrNull() ?: 20.0) * 9.0 / 5.0 + 32.0 + 460.0
-                if (dPsi <= 0 || p2Psi <= 0) null
-                else qScfh * kotlin.math.sqrt(sg * tR / (dPsi * p2Psi)) / 960.0
+                if (dPsi <= 0 || p1Psi <= 0) null
+                else ValveFormulas.cvGas(qScfh, sg, tR, dPsi, p1Psi)
             }
             ValveFluidType.STEAM -> {
                 val P1 = s.valveInletP.toDoubleOrNull() ?: return
                 val kgps = UnitConverter.convert(Q, s.valveFlowUnit, FlowUnits.baseMass)
                 val wLbh = kgps * 7936.64
                 val dPsi = dP * 14.5038
-                val p2Psi = (P1 - dP) * 14.5038
-                if (dPsi <= 0 || p2Psi <= 0) null
-                else wLbh / (1.06 * kotlin.math.sqrt(dPsi * p2Psi))
+                val p1Psi = P1 * 14.5038
+                if (dPsi <= 0 || p1Psi <= 0) null
+                else ValveFormulas.cvSteam(wLbh, dPsi, p1Psi)
             }
         }
         if (cv != null) {
@@ -1222,8 +1236,8 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
         val dPpa = dP * 1e5
         val rho = s.restrictionDensity.toDoubleOrNull() ?: 1000.0
         val A2 = PI * (orificeIdMm / 2000.0).pow(2)
-        val Cd = 0.5959 + 0.0312 * beta.pow(2.1) - 0.184 * beta.pow(8) + 91.71 * beta.pow(2.5) / pipeIdMm.pow(1.5)
-        val qm3s = Cd * A2 / kotlin.math.sqrt(1.0 - beta.pow(4)) * kotlin.math.sqrt(2.0 * dPpa / rho)
+        val Cd = RestrictionFormulas.orificeCd(beta, pipeIdMm)
+        val qm3s = RestrictionFormulas.massFlow(Cd, A2, beta, dPpa, rho)
         val flow = qm3s * 3600.0
         _pumpState.value = s.copy(
             restrictionResult = formatSci(flow) + " m\u00b3/h",

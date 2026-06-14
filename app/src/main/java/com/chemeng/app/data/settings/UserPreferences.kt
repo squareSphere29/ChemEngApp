@@ -16,6 +16,7 @@ class UserPreferences(private val context: Context) {
 
     companion object {
         private val KEY_TEMP_CELSIUS = booleanPreferencesKey("temp_celsius")
+        private val KEY_TEMP_UNIT = intPreferencesKey("temp_unit")
         private val KEY_SI_UNITS = booleanPreferencesKey("si_units")
         private val KEY_PRECISION = intPreferencesKey("precision")
         private val KEY_USE_SCI_NOTATION = booleanPreferencesKey("use_sci_notation")
@@ -24,6 +25,10 @@ class UserPreferences(private val context: Context) {
 
     val isTempCelsius: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_TEMP_CELSIUS] ?: true
+    }
+
+    val tempUnit: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[KEY_TEMP_UNIT] ?: 0
     }
 
     val isSiUnits: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -44,6 +49,10 @@ class UserPreferences(private val context: Context) {
 
     suspend fun setTempCelsius(celsius: Boolean) {
         context.dataStore.edit { it[KEY_TEMP_CELSIUS] = celsius }
+    }
+
+    suspend fun setTempUnit(unit: Int) {
+        context.dataStore.edit { it[KEY_TEMP_UNIT] = unit }
     }
 
     suspend fun setSiUnits(si: Boolean) {

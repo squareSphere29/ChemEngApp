@@ -18,6 +18,7 @@ fun NumberField(
     modifier: Modifier = Modifier,
     suffix: String = "",
     readOnly: Boolean = false,
+    enabled: Boolean = true,
     isError: Boolean = false,
     supportingText: String? = null
 ) {
@@ -35,6 +36,7 @@ fun NumberField(
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
         readOnly = readOnly,
+        enabled = enabled,
         isError = isError,
         supportingText = if (supportingText != null) {
             { Text(supportingText) }

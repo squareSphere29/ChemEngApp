@@ -70,8 +70,7 @@
       { "name": "g/L", "symbol": "g/L", "factorToBase": 1.0 },
       { "name": "kg/L", "symbol": "kg/L", "factorToBase": 1000.0 },
       { "name": "lbm/ft³", "symbol": "lbm/ft³", "factorToBase": 16.0185 },
-      { "name": "lbm/gal (US)", "symbol": "lbm/gal", "factorToBase": 119.826 },
-      { "name": "API gravity", "symbol": "°API", "factorToBase": 0.0, "offset": 1.0 }
+      { "name": "lbm/gal (US)", "symbol": "lbm/gal", "factorToBase": 119.826 }
     ]
   },
   {
@@ -97,8 +96,8 @@
     "baseUnit": "K",
     "units": [
       { "name": "Kelvin", "symbol": "K", "factorToBase": 1.0, "offset": 0.0, "isSi": true },
-      { "name": "Celsius", "symbol": "°C", "factorToBase": 1.0, "offset": -273.15 },
-      { "name": "Fahrenheit", "symbol": "°F", "factorToBase": 0.5555556, "offset": -459.67 },
+      { "name": "Celsius", "symbol": "°C", "factorToBase": 1.0, "offset": 273.15 },
+      { "name": "Fahrenheit", "symbol": "°F", "factorToBase": 0.5555556, "offset": 459.67 },
       { "name": "Rankine", "symbol": "°R", "factorToBase": 0.5555556, "offset": 0.0 }
     ]
   },
