@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,33 +24,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chemeng.app.data.conversion.ConversionUnit
-import com.chemeng.app.data.settings.UserPreferences
 import com.chemeng.app.ui.components.NumberField
-import com.chemeng.app.ui.components.SettingsDialog
 import com.chemeng.app.ui.components.UnitDropdown
-import kotlinx.coroutines.launch
 
 @Composable
 fun ConverterScreen(
+    onDrawerOpen: () -> Unit = {},
     viewModel: ConverterViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
-    var showSettings by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val prefs = remember { UserPreferences(context) }
-    val sciNotation by prefs.useScientificNotation.collectAsState(initial = false)
-    val decPlaces by prefs.decimalPlaces.collectAsState(initial = 4)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -63,34 +50,25 @@ fun ConverterScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Unit Converter",
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                    IconButton(onClick = { showSettings = true }) {
+                    IconButton(onClick = onDrawerOpen) {
                         Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings",
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Open navigation",
                             tint = MaterialTheme.colorScheme.onPrimary
                         )
                     }
+                    Text(
+                        text = "Unit Converter",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
     ) { padding ->
-        if (showSettings) {
-            SettingsDialog(
-                useScientificNotation = sciNotation,
-                decimalPlaces = decPlaces,
-                onUseScientificNotationChange = { scope.launch { prefs.setUseScientificNotation(it) } },
-                onDecimalPlacesChange = { scope.launch { prefs.setDecimalPlaces(it) } },
-                onDismiss = { showSettings = false }
-            )
-        }
         Column(
             modifier = Modifier
                 .fillMaxSize()

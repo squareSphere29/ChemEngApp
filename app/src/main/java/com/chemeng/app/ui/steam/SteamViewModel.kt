@@ -182,7 +182,7 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
                             _state.value = s.copy(error = "Pressure out of range (0.006–110.89 bar)")
                             return
                         }
-                        SteamInterpolator.findByPressure(points, pressBar)
+                        SteamInterpolator.findByPressure(tableReader.pointsByPressure, pressBar)
                     }
                 }
             }
@@ -210,8 +210,7 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
         val T_K = tempC + 273.15
         val p_MPa = pressBar / 10.0
 
-        val points = tableReader.points
-        val satPoint = SteamInterpolator.findByPressure(points, pressBar)
+        val satPoint = SteamInterpolator.findByPressure(tableReader.pointsByPressure, pressBar)
         val tsatC = satPoint?.temperatureC ?: 0.0
         val isSuperheated = satPoint != null && tempC > tsatC + 0.01
 

@@ -16,7 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,25 +35,17 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chemeng.app.data.conversion.ConversionUnit
-import com.chemeng.app.data.settings.UserPreferences
 import com.chemeng.app.data.steam.SaturatedPoint
 import com.chemeng.app.ui.components.NumberField
-import com.chemeng.app.ui.components.SettingsDialog
 import com.chemeng.app.ui.components.UnitDropdown
-import kotlinx.coroutines.launch
 
 private val kJUnit = ConversionUnit("kJ/kg", "kJ/kg", 1.0, isSi = true)
 private val btuUnit = ConversionUnit("Btu/lb", "Btu/lb", 0.429923)
@@ -73,15 +65,10 @@ private const val BAR_TO_PSI = 14.503773773
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SteamScreen(
+    onDrawerOpen: () -> Unit = {},
     viewModel: SteamViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
-    var showSettings by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val prefs = remember { UserPreferences(context) }
-    val sciNotation by prefs.useScientificNotation.collectAsState(initial = false)
-    val decPlaces by prefs.decimalPlaces.collectAsState(initial = 4)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -94,34 +81,25 @@ fun SteamScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Steam Properties",
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                    IconButton(onClick = { showSettings = true }) {
+                    IconButton(onClick = onDrawerOpen) {
                         Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings",
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Open navigation",
                             tint = MaterialTheme.colorScheme.onPrimary
                         )
                     }
+                    Text(
+                        text = "Steam Properties",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
     ) { padding ->
-        if (showSettings) {
-            SettingsDialog(
-                useScientificNotation = sciNotation,
-                decimalPlaces = decPlaces,
-                onUseScientificNotationChange = { scope.launch { prefs.setUseScientificNotation(it) } },
-                onDecimalPlacesChange = { scope.launch { prefs.setDecimalPlaces(it) } },
-                onDismiss = { showSettings = false }
-            )
-        }
         Column(
             modifier = Modifier
                 .fillMaxSize()

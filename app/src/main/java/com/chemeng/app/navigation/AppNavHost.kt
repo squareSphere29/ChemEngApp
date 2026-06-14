@@ -9,11 +9,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.chemeng.app.ui.converter.ConverterScreen
 import com.chemeng.app.ui.flow.FlowScreen
+import com.chemeng.app.ui.flow.FlowSubMode
 import com.chemeng.app.ui.steam.SteamScreen
 
 @Composable
 fun AppNavHost(
     navController: NavHostController,
+    onDrawerOpen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -25,8 +27,10 @@ fun AppNavHost(
         popEnterTransition = { EnterTransition.None },
         popExitTransition = { ExitTransition.None }
     ) {
-        composable(Screen.Converter.route) { ConverterScreen() }
-        composable(Screen.Flow.route) { FlowScreen() }
-        composable(Screen.Steam.route) { SteamScreen() }
+        composable(Screen.Converter.route) { ConverterScreen(onDrawerOpen = onDrawerOpen) }
+        composable(ROUTE_FLOW_PIPE) { FlowScreen(subMode = FlowSubMode.PIPE, onDrawerOpen = onDrawerOpen) }
+        composable(ROUTE_FLOW_PUMP) { FlowScreen(subMode = FlowSubMode.PUMP, onDrawerOpen = onDrawerOpen) }
+        composable(ROUTE_FLOW_VALVES) { FlowScreen(subMode = FlowSubMode.VALVES, onDrawerOpen = onDrawerOpen) }
+        composable(Screen.Thermo.route) { SteamScreen(onDrawerOpen = onDrawerOpen) }
     }
 }

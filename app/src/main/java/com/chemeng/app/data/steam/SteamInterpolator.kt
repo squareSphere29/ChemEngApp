@@ -4,18 +4,16 @@ object SteamInterpolator {
 
     fun findByTemperature(points: List<SaturatedPoint>, tempC: Double): SaturatedPoint? {
         if (points.isEmpty()) return null
-        val sorted = points.sortedBy { it.temperatureC }
-        if (tempC <= sorted.first().temperatureC) return sorted.first()
-        if (tempC >= sorted.last().temperatureC) return sorted.last()
-        return interpolate(sorted, tempC, SaturatedPoint::temperatureC)
+        if (tempC <= points.first().temperatureC) return points.first()
+        if (tempC >= points.last().temperatureC) return points.last()
+        return interpolate(points, tempC, SaturatedPoint::temperatureC)
     }
 
     fun findByPressure(points: List<SaturatedPoint>, pressureBar: Double): SaturatedPoint? {
         if (points.isEmpty()) return null
-        val sorted = points.sortedBy { it.pressureBar }
-        if (pressureBar <= sorted.first().pressureBar) return sorted.first()
-        if (pressureBar >= sorted.last().pressureBar) return sorted.last()
-        return interpolate(sorted, pressureBar, SaturatedPoint::pressureBar)
+        if (pressureBar <= points.first().pressureBar) return points.first()
+        if (pressureBar >= points.last().pressureBar) return points.last()
+        return interpolate(points, pressureBar, SaturatedPoint::pressureBar)
     }
 
     private fun interpolate(

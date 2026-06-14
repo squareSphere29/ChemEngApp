@@ -4,15 +4,21 @@ import android.content.Context
 
 class SteamTableReader(private val context: Context) {
 
-    private var _points: List<SaturatedPoint>? = null
+    private var _pointsByTemp: List<SaturatedPoint>? = null
+    private var _pointsByPress: List<SaturatedPoint>? = null
     val points: List<SaturatedPoint>
         get() {
-            if (_points == null) load()
-            return _points!!
+            if (_pointsByTemp == null) load()
+            return _pointsByTemp!!
+        }
+    val pointsByPressure: List<SaturatedPoint>
+        get() {
+            if (_pointsByPress == null) load()
+            return _pointsByPress!!
         }
 
     private fun load() {
-        _points = try {
+        val raw = try {
             context.assets.open("steam_saturated.csv")
                 .bufferedReader()
                 .useLines { lines ->
@@ -24,5 +30,7 @@ class SteamTableReader(private val context: Context) {
         } catch (_: Exception) {
             emptyList()
         }
+        _pointsByTemp = raw.sortedBy { it.temperatureC }
+        _pointsByPress = raw.sortedBy { it.pressureBar }
     }
 }
