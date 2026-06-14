@@ -1,4 +1,4 @@
-package com.chemeng.app.data.steam
+﻿package com.chemeng.app.data.thermo
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -10,8 +10,6 @@ class IAPWSIF97Test {
 
     @Test
     fun computeRegion2KnownPoint() {
-        // IAPWS R7-97 Table 15 test point 1: T=573.15 K (300°C), p=0.1 MPa
-        // Expected: v≈2.6389 m³/kg, h≈3075.1 kJ/kg, s≈8.5366 kJ/(kg·K)
         val props = IAPWSIF97.computeRegion2(573.15, 0.1)
         assertNotNull(props)
         assertEquals("v", 2.639, props!!.v, 0.05)
@@ -21,12 +19,11 @@ class IAPWSIF97Test {
 
     @Test
     fun computeRegion2HighPressure() {
-        // Table 15 test point 3: T=700 K, p=30 MPa (supercritical)
         val props = IAPWSIF97.computeRegion2(700.0, 30.0)
         assertNotNull(props)
-            assertTrue("v should be positive", props!!.v > 0)
-        assertTrue("h=${props.h} should be positive", props.h > 0)
-        assertTrue("s=${props.s} should be positive", props.s > 0)
+        assertTrue("v should be positive", props!!.v > 0)
+        assertTrue("h should be positive", props.h > 0)
+        assertTrue("s should be positive", props.s > 0)
     }
 
     @Test
@@ -41,21 +38,18 @@ class IAPWSIF97Test {
 
     @Test
     fun saturationPressureKnownValue() {
-        // At 100°C (373.15 K), saturation pressure ≈ 0.101325 MPa (1 atm)
         val psat = IAPWSIF97.saturationPressure(373.15)
         assertEquals(0.101325, psat, 0.005)
     }
 
     @Test
     fun saturationPressureTriplePoint() {
-        // At 273.16 K (triple point), psat ≈ 0.000611 MPa
         val psat = IAPWSIF97.saturationPressure(273.16)
-        assertTrue("psat=$psat should be positive and small", psat > 0 && psat < 0.01)
+        assertTrue("psat= should be positive and small", psat > 0 && psat < 0.01)
     }
 
     @Test
     fun saturationPressureCriticalPoint() {
-        // At 647.096 K, psat ≈ 22.064 MPa
         val psat = IAPWSIF97.saturationPressure(647.096)
         assertEquals(22.064, psat, 0.5)
     }
@@ -68,7 +62,6 @@ class IAPWSIF97Test {
 
     @Test
     fun saturationTemperatureKnownValue() {
-        // At 1 atm (0.101325 MPa), Tsat should be ~100°C = 373.15 K
         val tsat = IAPWSIF97.saturationTemperature(0.101325)
         assertEquals(373.15, tsat, 0.5)
     }
@@ -96,12 +89,8 @@ class IAPWSIF97Test {
         }
     }
 
-    // ── Region 1 tests vs IAPWS Table 5 ──
-
     @Test
     fun computeRegion1KnownPoint_300K_3MPa() {
-        // IAPWS R7-97 Table 5: T=300K, p=3MPa
-        // v=0.100215168×10⁻², h=0.115331273×10³, s=0.392294792×10¹
         val p = IAPWSIF97.computeRegion1(300.0, 3.0)
         assertNotNull(p)
         assertEquals("v", 0.00100215, p!!.v, 1e-6)
@@ -111,7 +100,6 @@ class IAPWSIF97Test {
 
     @Test
     fun computeRegion1KnownPoint_300K_80MPa() {
-        // v=0.971180894×10⁻³, h=0.184142828×10³, s=0.368563852×10¹
         val p = IAPWSIF97.computeRegion1(300.0, 80.0)
         assertNotNull(p)
         assertEquals("v", 0.00097118, p!!.v, 5e-7)
@@ -121,7 +109,6 @@ class IAPWSIF97Test {
 
     @Test
     fun computeRegion1KnownPoint_500K_3MPa() {
-        // v=0.120241800×10⁻², h=0.975542239×10³, s=0.258041912×10¹
         val p = IAPWSIF97.computeRegion1(500.0, 3.0)
         assertNotNull(p)
         assertEquals("v", 0.0012024, p!!.v, 5e-6)
@@ -135,8 +122,6 @@ class IAPWSIF97Test {
         assertNull(IAPWSIF97.computeRegion1(300.0, 0.0))
         assertNull(IAPWSIF97.computeRegion1(300.0, -1.0))
     }
-
-    // ── SaturationAtTemperature tests (Region 1 + 2 combined) ──
 
     @Test
     fun saturationAtTemperature100C() {
@@ -194,8 +179,6 @@ class IAPWSIF97Test {
         assertEquals(sat.sg, sp.sg, 1e-12)
     }
 
-    // ── B23 boundary tests ──
-
     @Test
     fun pB23_at623_15K_is16_529MPa() {
         val p = IAPWSIF97.pB23(623.15)
@@ -246,13 +229,11 @@ class IAPWSIF97Test {
         assertEquals(t, tBack, 0.1)
     }
 
-    // ── Critical point and extended saturation range tests ──
-
     @Test
     fun saturatedVapor_atCriticalPoint_succeeds() {
         val vap = IAPWSIF97.saturatedVapor(647.096)
         assertNotNull(vap)
-        assertTrue("v_crit should be ~0.0031 m³/kg", vap!!.v > 0.002 && vap.v < 0.005)
+        assertTrue("v_crit should be ~0.0031", vap!!.v > 0.002 && vap.v < 0.005)
     }
 
     @Test
@@ -264,15 +245,14 @@ class IAPWSIF97Test {
     fun saturationAtCriticalPoint_returnsEqualLiquidVapor() {
         val sat = IAPWSIF97.saturationAtTemperature(647.096)
         assertNotNull(sat)
-        assertEquals("vf should equal vg at critical point", sat!!.vf, sat.vg, 1e-10)
-        assertEquals("hf should equal hg at critical point", sat.hf, sat.hg, 1e-10)
-        assertEquals("sf should equal sg at critical point", sat.sf, sat.sg, 1e-10)
-        assertEquals("hfg should be 0 at critical point", 0.0, sat.hfg, 1e-10)
+        assertEquals("vf == vg at critical", sat!!.vf, sat.vg, 1e-10)
+        assertEquals("hf == hg at critical", sat.hf, sat.hg, 1e-10)
+        assertEquals("sf == sg at critical", sat.sf, sat.sg, 1e-10)
+        assertEquals("hfg == 0 at critical", 0.0, sat.hfg, 1e-10)
     }
 
     @Test
     fun saturationAtTemperature_between623_647_returnsVaporOnlyLiquid() {
-        // At 630 K, saturatedR1 returns null but R2 vapor works
         val sat = IAPWSIF97.saturationAtTemperature(630.0)
         assertNotNull(sat)
         assertTrue("vg should be positive", sat!!.vg > 0)
@@ -296,7 +276,7 @@ class IAPWSIF97Test {
         for (tC in 10..330 step 20) {
             val sat = IAPWSIF97.saturationAtTemperature(tC + 273.15)
             assertNotNull(sat)
-            assertTrue("hf should increase with T at $tC C, hf=${sat!!.hf}", sat.hf > prevHf)
+            assertTrue("hf should increase with T at  C", sat!!.hf > prevHf)
             prevHf = sat.hf
         }
     }

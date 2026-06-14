@@ -1,11 +1,13 @@
-package com.chemeng.app.ui.steam
+﻿package com.chemeng.app.ui.thermo
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.chemeng.app.data.settings.UserPreferences
-import com.chemeng.app.data.steam.IAPWSIF97
-import com.chemeng.app.data.steam.SaturatedPoint
+import com.chemeng.app.data.thermo.IAPWSIF97
+import com.chemeng.app.data.thermo.PsychroResult
+import com.chemeng.app.data.thermo.Psychrometrics
+import com.chemeng.app.data.thermo.SaturatedPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +37,17 @@ enum class PressureUnit(val toBar: Double, val label: String) {
     PSI(0.0689476, "psi")
 }
 
+enum class ThermoMode { STEAM, PSYCHRO }
+
+enum class PsychroInputMode { RH, WBT }
+
+enum class PsychroPressUnit(val toPa: Double, val label: String) {
+    KPA(1000.0, "kPa"),
+    BAR(100000.0, "bar"),
+    PSI(6894.76, "psi"),
+    ATM(101325.0, "atm")
+}
+
 data class SuperheatedState(
     val temperatureC: Double,
     val pressureBar: Double,
@@ -44,6 +57,7 @@ data class SuperheatedState(
 )
 
 data class SteamUiState(
+    val thermoMode: ThermoMode = ThermoMode.STEAM,
     val isSaturatedEnabled: Boolean = false,
     val lastEdited: LastEdited? = null,
     val tempUnit: TempUnit = TempUnit.C,
@@ -62,11 +76,21 @@ data class SteamUiState(
     val qualityInput: String = "",
     val qualityResult: QualityResult? = null,
     val qualityError: String? = null,
-    val precision: Int = 4,
-    val useScientificNotation: Boolean = false
+    val decimalPlaces: Int = 4,
+    val useScientificNotation: Boolean = false,
+    // Psychrometrics fields
+    val psychroTempUnit: TempUnit = TempUnit.C,
+    val psychroInputMode: PsychroInputMode = PsychroInputMode.RH,
+    val psychroDbt: String = "",
+    val psychroRh: String = "",
+    val psychroWbt: String = "",
+    val psychroPAtm: String = "101.325",
+    val psychroPAtmUnit: PsychroPressUnit = PsychroPressUnit.KPA,
+    val psychroResult: PsychroResult? = null,
+    val psychroError: String? = null
 )
 
-class SteamViewModel(application: Application) : AndroidViewModel(application) {
+class ThermoViewModel(application: Application) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(SteamUiState())
     val state: StateFlow<SteamUiState> = _state.asStateFlow()
 
@@ -83,8 +107,8 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
             val unitIdx = preferences.tempUnit.first()
             val unit = TempUnit.entries.getOrElse(unitIdx) { TempUnit.C }
             _state.value = _state.value.copy(tempUnit = unit)
-            preferences.precision.collect { prec ->
-                _state.value = _state.value.copy(precision = prec)
+            preferences.decimalPlaces.collect { dec ->
+                _state.value = _state.value.copy(decimalPlaces = dec)
             }
         }
         viewModelScope.launch {
@@ -220,6 +244,103 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.qualityInput.isNotEmpty() && _state.value.saturatedResult != null) calcQuality()
     }
 
+    fun setThermoMode(mode: ThermoMode) {
+        if (_state.value.thermoMode == mode) return
+        _state.value = _state.value.copy(
+            thermoMode = mode, error = null, psychroError = null, psychroResult = null,
+            saturatedResult = null, regionResult = null, condition = null,
+            qualityResult = null
+        )
+    }
+
+    fun setPsychroDbt(value: String) {
+        _state.value = _state.value.copy(psychroDbt = value, psychroResult = null, psychroError = null)
+        if (value.isNotEmpty()) calcPsychro()
+    }
+
+    fun setPsychroRh(value: String) {
+        _state.value = _state.value.copy(psychroRh = value, psychroResult = null, psychroError = null)
+        if (value.isNotEmpty() && _state.value.psychroInputMode == PsychroInputMode.RH) calcPsychro()
+    }
+
+    fun setPsychroWbt(value: String) {
+        _state.value = _state.value.copy(psychroWbt = value, psychroResult = null, psychroError = null)
+        if (value.isNotEmpty() && _state.value.psychroInputMode == PsychroInputMode.WBT) calcPsychro()
+    }
+
+    fun setPsychroPAtm(value: String) {
+        _state.value = _state.value.copy(psychroPAtm = value, psychroResult = null, psychroError = null)
+        if (value.isNotEmpty() && _state.value.psychroDbt.isNotEmpty()) calcPsychro()
+    }
+
+    fun setPsychroPAtmUnit(unit: PsychroPressUnit) {
+        val s = _state.value
+        val converted = s.psychroPAtm.toDoubleOrNull()?.let { v ->
+            "%.4f".format(v * s.psychroPAtmUnit.toPa / unit.toPa)
+        } ?: s.psychroPAtm
+        _state.value = s.copy(psychroPAtmUnit = unit, psychroPAtm = converted, psychroResult = null, psychroError = null)
+        if (converted.isNotEmpty() && s.psychroDbt.isNotEmpty()) calcPsychro()
+    }
+
+    fun setPsychroInputMode(mode: PsychroInputMode) {
+        _state.value = _state.value.copy(psychroInputMode = mode, psychroResult = null, psychroError = null)
+        val s = _state.value
+        if (s.psychroDbt.isNotEmpty() && (
+                (mode == PsychroInputMode.RH && s.psychroRh.isNotEmpty()) ||
+                (mode == PsychroInputMode.WBT && s.psychroWbt.isNotEmpty())
+            )) calcPsychro()
+    }
+
+    fun setPsychroTempUnit(unit: TempUnit) {
+        val s = _state.value
+        if (unit == s.psychroTempUnit) return
+        val convertedDbt = s.psychroDbt.toDoubleOrNull()?.let { v ->
+            "%.2f".format(convertTemp(v, s.psychroTempUnit, unit))
+        } ?: ""
+        val convertedWbt = s.psychroWbt.toDoubleOrNull()?.let { v ->
+            "%.2f".format(convertTemp(v, s.psychroTempUnit, unit))
+        } ?: ""
+        _state.value = s.copy(
+            psychroTempUnit = unit,
+            psychroDbt = convertedDbt,
+            psychroWbt = convertedWbt,
+            psychroResult = null,
+            psychroError = null
+        )
+        if (convertedDbt.isNotEmpty() && (
+                (s.psychroInputMode == PsychroInputMode.RH && s.psychroRh.isNotEmpty()) ||
+                (s.psychroInputMode == PsychroInputMode.WBT && convertedWbt.isNotEmpty())
+            )) calcPsychro()
+    }
+
+    private fun calcPsychro() {
+        val s = _state.value
+        val dbt = s.psychroDbt.toDoubleOrNull()
+        if (dbt == null) { _state.value = s.copy(psychroError = "Enter dry bulb temperature"); return }
+        if (dbt < 0.0 || dbt > 50.0) { _state.value = s.copy(psychroError = "Dry bulb temperature must be between 0\u00b0C and 50\u00b0C (chart range)"); return }
+        val pAtm = s.psychroPAtm.toDoubleOrNull()
+        if (pAtm == null) { _state.value = s.copy(psychroError = "Enter atmospheric pressure"); return }
+        val pPa = pAtm * s.psychroPAtmUnit.toPa
+        val result = when (s.psychroInputMode) {
+            PsychroInputMode.RH -> {
+                val rh = s.psychroRh.toDoubleOrNull()
+                if (rh == null) { _state.value = s.copy(psychroError = "Enter relative humidity"); return }
+                if (rh < 0.0 || rh > 100.0) { _state.value = s.copy(psychroError = "Relative humidity must be between 0% and 100%"); return }
+                Psychrometrics.calcFromRH(dbt, rh, pPa)
+            }
+            PsychroInputMode.WBT -> {
+                val twb = s.psychroWbt.toDoubleOrNull()
+                if (twb == null) { _state.value = s.copy(psychroError = "Enter wet bulb temperature"); return }
+                Psychrometrics.calcFromWBT(dbt, twb, pPa)
+            }
+        }
+        if (result.error != null) {
+            _state.value = s.copy(psychroError = result.error)
+        } else {
+            _state.value = s.copy(psychroResult = result, psychroError = null)
+        }
+    }
+
     fun setQualityMode(mode: QualityMode) {
         _state.value = _state.value.copy(qualityMode = mode, qualityInput = "", qualityResult = null, qualityError = null)
     }
@@ -242,7 +363,7 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val tempC = toCelsius(tempInput, s.tempUnit)
                 if (tempC < 0.01 || tempC > 350.0) {
-                    _state.value = s.copy(error = "Temperature out of range (0.01–350 °C)")
+                    _state.value = s.copy(error = "Temperature out of range (0.01-350 C)")
                     return
                 }
                 val sat = IAPWSIF97.saturationAtTemperature(tempC + 273.15)
@@ -264,7 +385,7 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val pressBar = pressInput * s.pressureUnit.toBar
                 if (pressBar < 0.006117 || pressBar > 165.29) {
-                    _state.value = s.copy(error = "Pressure out of range (0.006117–165.29 bar)")
+                    _state.value = s.copy(error = "Pressure out of range (0.006117-165.29 bar)")
                     return
                 }
                 val pMPa = pressBar / 10.0
@@ -280,7 +401,7 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
                     error = null
                 )
             }
-            null -> { /* no input yet */ }
+            null -> { }
         }
     }
 
@@ -293,31 +414,28 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
         }
         val tempC = toCelsius(tempInput, s.tempUnit)
         if (tempC < 0.01 || tempC > 2000.0) {
-            _state.value = s.copy(error = "Temperature out of range (0.01–2000 °C)")
+            _state.value = s.copy(error = "Temperature out of range (0.01-2000 C)")
             return
         }
         val pressBar = pressInput * s.pressureUnit.toBar
         val maxBar = if (tempC <= 800.0) 1000.0 else 500.0
         if (pressBar <= 0 || pressBar > maxBar) {
-            _state.value = s.copy(error = "Pressure out of range (0–${maxBar.toInt()} bar)")
+            _state.value = s.copy(error = "Pressure out of range (0- bar)")
             return
         }
         val pMPa = pressBar / 10.0
         val T_K = tempC + 273.15
 
-        // Detect the critical point (647.096 K, 22.064 MPa) — treat as SUPERCRITICAL
         if (abs(T_K - 647.096) < 0.01 && abs(pMPa - 22.064) < 0.001) {
             assignRegion2(T_K, pMPa, SteamCondition.SUPERCRITICAL)
             return
         }
 
         if (pMPa > 22.064) {
-            // Supercritical pressure
             when {
                 T_K <= 623.15 -> assignRegion1(T_K, pMPa)
                 T_K > 863.15 -> assignRegion2(T_K, pMPa)
                 else -> {
-                    // 623.15 < T_K <= 863.15 — check B23 boundary
                     val pB23 = IAPWSIF97.pB23(T_K)
                     if (pB23.isNaN()) {
                         _state.value = s.copy(error = "B23 boundary calculation failed")
@@ -326,42 +444,41 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
                     if (pMPa <= pB23) {
                         assignRegion2(T_K, pMPa)
                     } else {
-                        _state.value = s.copy(error = "Region 3 (critical region) not yet implemented — try a lower pressure or higher temperature")
+                        _state.value = s.copy(error = "Region 3 (critical region) not yet implemented")
                     }
                 }
             }
             return
         }
 
-        // Subcritical pressure
         if (T_K > 647.096) {
-            // Above critical temperature
             if (T_K > 863.15) {
                 assignRegion2(T_K, pMPa)
             } else {
                 val pB23 = IAPWSIF97.pB23(T_K)
                 if (pB23.isNaN()) {
-                    _state.value = s.copy(error = "B23 boundary calculation failed at T=${"%.1f".format(T_K)} K")
+                    _state.value = s.copy(error = "B23 boundary calculation failed at T= K")
                     return
                 }
                 if (pMPa <= pB23) {
                     assignRegion2(T_K, pMPa)
                 } else {
-                    _state.value = s.copy(error = "Region 3 (critical region) not yet implemented — try a lower pressure")
+                    _state.value = s.copy(error = "Region 3 (critical region) not yet implemented")
                 }
             }
             return
         }
 
-        // Below critical temperature — use saturation curve
         val tsatK = IAPWSIF97.saturationTemperature(pMPa)
         if (tsatK.isNaN()) {
             _state.value = s.copy(error = "Saturation temperature calculation failed")
             return
         }
 
+        val pSatTK = IAPWSIF97.saturationPressure(T_K)
+        val nearSaturation = abs(T_K - tsatK) < 0.5 || (!pSatTK.isNaN() && abs(pMPa - pSatTK) < 0.03)
         when {
-            abs(T_K - tsatK) < 0.01 -> {
+            nearSaturation -> {
                 val sat = IAPWSIF97.saturationAtTemperature(T_K)
                 if (sat != null) {
                     _state.value = s.copy(saturatedResult = sat.toSaturatedPoint(), condition = SteamCondition.SATURATED, error = null)
@@ -370,11 +487,9 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             T_K > tsatK -> {
-                // Above saturation
                 if (T_K <= 623.15) {
                     assignRegion2(T_K, pMPa)
                 } else {
-                    // 623.15 < T_K < 647.096
                     val pB23 = IAPWSIF97.pB23(T_K)
                     if (pB23.isNaN()) {
                         _state.value = s.copy(error = "B23 boundary calculation failed")
@@ -383,16 +498,15 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
                     if (pMPa <= pB23) {
                         assignRegion2(T_K, pMPa)
                     } else {
-                        _state.value = s.copy(error = "Region 3 (critical region) not yet implemented — try a lower pressure")
+                        _state.value = s.copy(error = "Region 3 (critical region) not yet implemented")
                     }
                 }
             }
             else -> {
-                // Below saturation
                 if (T_K <= 623.15) {
                     assignRegion1(T_K, pMPa)
                 } else {
-                    _state.value = s.copy(error = "Region 3 (critical region) not yet implemented — try a lower temperature or higher pressure")
+                    _state.value = s.copy(error = "Region 3 (critical region) not yet implemented")
                 }
             }
         }
@@ -429,9 +543,7 @@ class SteamViewModel(application: Application) : AndroidViewModel(application) {
                 val hGiven = raw * s.enthalpyUnit.toKjKg
                 QualityCalculator.fromEnthalpy(point, hGiven)
             }
-            QualityMode.FRACTION -> {
-                QualityCalculator.fromQuality(point, raw)
-            }
+            QualityMode.FRACTION -> QualityCalculator.fromQuality(point, raw)
             QualityMode.ENTROPY -> {
                 val sGiven = raw * s.enthalpyUnit.toKjKg
                 QualityCalculator.fromEntropy(point, sGiven)

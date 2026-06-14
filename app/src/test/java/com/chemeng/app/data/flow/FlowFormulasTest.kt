@@ -31,36 +31,6 @@ class FlowFormulasTest {
         assertEquals(0.0, ValveFormulas.cvLiquid(100.0, 1.0, -5.0), 1e-12)
     }
 
-    // Valve Cv Gas: Cv = Q * sqrt(SG * T / (ΔP * P2)) / 1360
-    @Test
-    fun cvGasBasic() {
-        val cv = ValveFormulas.cvGas(1000.0, 1.0, 520.0, 10.0, 50.0)
-        val expected = 1000.0 * sqrt(1.0 * 520.0 / (10.0 * 50.0)) / 1360.0
-        assertEquals(expected, cv, 1e-12)
-    }
-
-    @Test
-    fun cvGasZeroDeltaP() {
-        assertEquals(0.0, ValveFormulas.cvGas(1000.0, 1.0, 520.0, 0.0, 50.0), 1e-12)
-    }
-
-    @Test
-    fun cvGasZeroP2() {
-        assertEquals(0.0, ValveFormulas.cvGas(1000.0, 1.0, 520.0, 10.0, 0.0), 1e-12)
-    }
-
-    // Valve Cv Steam: Cv = W / (2.1 * sqrt(ΔP * P2))
-    @Test
-    fun cvSteamBasic() {
-        val cv = ValveFormulas.cvSteam(1000.0, 10.0, 50.0)
-        assertEquals(1000.0 / (2.1 * sqrt(10.0 * 50.0)), cv, 1e-12)
-    }
-
-    @Test
-    fun cvSteamZeroDeltaP() {
-        assertEquals(0.0, ValveFormulas.cvSteam(1000.0, 0.0, 50.0), 1e-12)
-    }
-
     // Pump hydraulic power: P = ρ * g * Q * H / 1000
     @Test
     fun pumpHydraulicPower() {

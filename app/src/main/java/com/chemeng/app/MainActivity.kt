@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
@@ -40,11 +39,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.DeviceThermostat
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Settings
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -58,6 +57,7 @@ import com.chemeng.app.navigation.AppNavHost
 import com.chemeng.app.navigation.ROUTE_FLOW_PIPE
 import com.chemeng.app.navigation.ROUTE_FLOW_PUMP
 import com.chemeng.app.navigation.ROUTE_FLOW_VALVES
+import com.chemeng.app.navigation.ROUTE_PSYCHRO
 import com.chemeng.app.navigation.Screen
 import com.chemeng.app.navigation.SubModeItem
 import com.chemeng.app.data.settings.UserPreferences
@@ -90,9 +90,11 @@ fun ChemEngAppMain() {
     val sciNotation by prefs.useScientificNotation.collectAsState(initial = false)
     val decPlaces by prefs.decimalPlaces.collectAsState(initial = 4)
     var showSettings by remember { mutableStateOf(false) }
-    var flowExpanded by remember { mutableStateOf(true) }
+    var flowExpanded by remember { mutableStateOf(false) }
+    var thermoExpanded by remember { mutableStateOf(false) }
 
     val isFlowRoute = currentRoute?.startsWith("flow") == true
+    val isThermoRoute = currentRoute?.startsWith("steam") == true
 
     val currentScreen = Screen.tabs.find { screen ->
         currentDestination?.hierarchy?.any { it.route?.startsWith(screen.route) == true } == true
@@ -103,6 +105,10 @@ fun ChemEngAppMain() {
             SubModeItem("Pipe Flow", { Icon(painterResource(R.drawable.ic_pipe), contentDescription = "Pipe Flow") }, ROUTE_FLOW_PIPE),
             SubModeItem("Pump Sizing", { Icon(painterResource(R.drawable.ic_water_pump), contentDescription = "Pump Sizing") }, ROUTE_FLOW_PUMP),
             SubModeItem("Valves", { Icon(painterResource(R.drawable.ic_valve), contentDescription = "Valves") }, ROUTE_FLOW_VALVES)
+        )
+        currentRoute?.startsWith("steam") == true -> listOf(
+            SubModeItem("Steam", { Icon(Icons.Default.DeviceThermostat, contentDescription = "Steam") }, Screen.Thermo.route),
+            SubModeItem("Psychrometrics", { Icon(Icons.Default.Air, contentDescription = "Psychrometrics") }, ROUTE_PSYCHRO)
         )
         else -> emptyList()
     }
@@ -125,11 +131,8 @@ fun ChemEngAppMain() {
                     )
                     Spacer(Modifier.height(16.dp))
 
-                    // Converter — flat item
+                    // Converter
                     NavigationDrawerItem(
-                        icon = {
-                            Icon(Screen.Converter.icon, contentDescription = Screen.Converter.label)
-                        },
                         label = { Text(Screen.Converter.label) },
                         selected = currentScreen == Screen.Converter,
                         onClick = {
@@ -145,42 +148,24 @@ fun ChemEngAppMain() {
                         modifier = Modifier.padding(horizontal = 12.dp)
                     )
 
-                    // Flow — expandable group
+                    // Flow
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                if (isFlowRoute) {
-                                    flowExpanded = !flowExpanded
-                                } else {
-                                    flowExpanded = true
-                                    navController.navigate(ROUTE_FLOW_PIPE) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                    scope.launch { drawerState.close() }
-                                }
+                                flowExpanded = !flowExpanded
+                                if (flowExpanded) thermoExpanded = false
                             }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Screen.Flow.icon,
-                            contentDescription = Screen.Flow.label,
-                            tint = if (isFlowRoute) MaterialTheme.colorScheme.primary
-                                   else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.width(24.dp))
                         Text(
                             Screen.Flow.label,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = if (isFlowRoute) FontWeight.Bold else FontWeight.Normal,
                             color = if (isFlowRoute) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).padding(start = 16.dp)
                         )
                         Icon(
                             imageVector = if (flowExpanded) Icons.Default.KeyboardArrowDown
@@ -197,17 +182,16 @@ fun ChemEngAppMain() {
                     ) {
                         Column {
                             listOf(
-                                SubModeItem("Pipe Flow", { Icon(painterResource(R.drawable.ic_pipe), contentDescription = "Pipe Flow") }, ROUTE_FLOW_PIPE),
-                                SubModeItem("Pump Sizing", { Icon(painterResource(R.drawable.ic_water_pump), contentDescription = "Pump Sizing") }, ROUTE_FLOW_PUMP),
-                                SubModeItem("Valves", { Icon(painterResource(R.drawable.ic_valve), contentDescription = "Valves") }, ROUTE_FLOW_VALVES)
-                            ).forEach { item ->
-                                val subSelected = currentRoute == item.route
+                                Pair("Pipe Flow", ROUTE_FLOW_PIPE),
+                                Pair("Pump Sizing", ROUTE_FLOW_PUMP),
+                                Pair("Valves", ROUTE_FLOW_VALVES)
+                            ).forEach { (label, route) ->
+                                val subSelected = currentRoute == route
                                 NavigationDrawerItem(
-                                    icon = item.icon,
-                                    label = { Text(item.label) },
+                                    label = { Text(label) },
                                     selected = subSelected,
                                     onClick = {
-                                        navController.navigate(item.route) {
+                                        navController.navigate(route) {
                                             popUpTo(navController.graph.findStartDestination().id) {
                                                 saveState = true
                                             }
@@ -222,33 +206,64 @@ fun ChemEngAppMain() {
                         }
                     }
 
-                    // Thermo — flat item (not under Flow)
-                    NavigationDrawerItem(
-                        icon = {
-                            Icon(Screen.Thermo.icon, contentDescription = Screen.Thermo.label)
-                        },
-                        label = { Text(Screen.Thermo.label) },
-                        selected = currentScreen == Screen.Thermo,
-                        onClick = {
-                            navController.navigate(Screen.Thermo.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
+                    // Thermo
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                thermoExpanded = !thermoExpanded
+                                if (thermoExpanded) flowExpanded = false
                             }
-                            scope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            Screen.Thermo.label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (isThermoRoute) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isThermoRoute) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f).padding(start = 16.dp)
+                        )
+                        Icon(
+                            imageVector = if (thermoExpanded) Icons.Default.KeyboardArrowDown
+                                          else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = if (thermoExpanded) "Collapse" else "Expand",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = thermoExpanded,
+                        enter = expandVertically(),
+                        exit = shrinkVertically()
+                    ) {
+                        Column {
+                            listOf(
+                                Pair("Steam", Screen.Thermo.route),
+                                Pair("Psychrometrics", ROUTE_PSYCHRO)
+                            ).forEach { (label, route) ->
+                                val subSelected = currentRoute == route
+                                NavigationDrawerItem(
+                                    label = { Text(label) },
+                                    selected = subSelected,
+                                    onClick = {
+                                        navController.navigate(route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                        scope.launch { drawerState.close() }
+                                    },
+                                    modifier = Modifier.padding(start = 40.dp, end = 12.dp)
+                                )
+                            }
+                        }
+                    }
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp))
                     NavigationDrawerItem(
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Settings"
-                            )
-                        },
                         label = { Text("Settings") },
                         selected = false,
                         onClick = {

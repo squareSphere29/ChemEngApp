@@ -1,4 +1,4 @@
-package com.chemeng.app.data.steam
+package com.chemeng.app.data.thermo
 
 data class SaturatedPoint(
     val temperatureC: Double,

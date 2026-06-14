@@ -1,8 +1,8 @@
-package com.chemeng.app.ui.steam
+﻿package com.chemeng.app.ui.thermo
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,10 +31,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -45,8 +48,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chemeng.app.data.conversion.ConversionUnit
-import com.chemeng.app.data.steam.IAPWSIF97
-import com.chemeng.app.data.steam.SaturatedPoint
+import com.chemeng.app.data.thermo.IAPWSIF97
+import com.chemeng.app.data.thermo.PsychroResult
+import com.chemeng.app.data.thermo.Psychrometrics
+import com.chemeng.app.data.thermo.SaturatedPoint
 import com.chemeng.app.ui.components.NumberField
 import com.chemeng.app.ui.components.UnitDropdown
 
@@ -63,15 +68,19 @@ private val pressureOptions = listOf(
 private const val M3KG_TO_FT3LB = 16.018463
 private const val KJKG_TO_BTULB = 0.429923
 private const val KJKGK_TO_BTULBR = 0.238846
-private const val BAR_TO_PSI = 14.503773773
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SteamScreen(
+fun ThermoScreen(
     onDrawerOpen: () -> Unit = {},
-    viewModel: SteamViewModel = viewModel()
+    initialMode: ThermoMode = ThermoMode.STEAM,
+    viewModel: ThermoViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.setThermoMode(initialMode)
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -94,7 +103,7 @@ fun SteamScreen(
                         )
                     }
                     Text(
-                        text = "Steam Properties",
+                        text = "Thermodynamics",
                         color = MaterialTheme.colorScheme.onPrimary,
                         style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.weight(1f)
@@ -110,48 +119,53 @@ fun SteamScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            UnifiedInputSection(state = state, viewModel = viewModel)
+            if (state.thermoMode == ThermoMode.PSYCHRO) {
+                PsychroInputSection(state = state, viewModel = viewModel)
+                PsychroResultsSection(state = state)
+            } else {
+                UnifiedInputSection(state = state, viewModel = viewModel)
 
-            val errMsg = state.error
-            if (errMsg != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = errMsg,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
+                val errMsg = state.error
+                if (errMsg != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = errMsg,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
 
-            state.condition?.let { condition ->
-                Spacer(Modifier.height(16.dp))
-                when (condition) {
-                    SteamCondition.SATURATED -> {
-                        SaturatedResultsSection(
-                            point = state.saturatedResult,
-                            condition = condition,
-                            precision = state.precision,
-                            useScientificNotation = state.useScientificNotation,
-                            pressureUnit = state.pressureUnit,
-                            isGauge = state.isGauge,
-                            showQuality = state.isSaturatedEnabled,
-                            qualityInput = state.qualityInput,
-                            qualityResult = state.qualityResult,
-                            qualityError = state.qualityError,
-                            enthalpyUnit = state.enthalpyUnit,
-                            qualityMode = state.qualityMode,
-                            onQualityChange = { viewModel.setQualityInput(it) },
-                            onEnthalpyUnitChange = { viewModel.setEnthalpyUnit(it) },
-                            onQualityModeChange = { viewModel.setQualityMode(it) },
-                            onToggleGauge = { viewModel.toggleGauge() }
-                        )
-                    }
-                    else -> {
-                        RegionResultsSection(
-                            props = state.regionResult,
-                            condition = condition,
-                            precision = state.precision,
-                            useScientificNotation = state.useScientificNotation
-                        )
+                state.condition?.let { condition ->
+                    Spacer(Modifier.height(16.dp))
+                    when (condition) {
+                        SteamCondition.SATURATED -> {
+                            SaturatedResultsSection(
+                                point = state.saturatedResult,
+                                condition = condition,
+                                precision = state.decimalPlaces,
+                                useScientificNotation = state.useScientificNotation,
+                                pressureUnit = state.pressureUnit,
+                                isGauge = state.isGauge,
+                                showQuality = state.isSaturatedEnabled,
+                                qualityInput = state.qualityInput,
+                                qualityResult = state.qualityResult,
+                                qualityError = state.qualityError,
+                                enthalpyUnit = state.enthalpyUnit,
+                                qualityMode = state.qualityMode,
+                                onQualityChange = { viewModel.setQualityInput(it) },
+                                onEnthalpyUnitChange = { viewModel.setEnthalpyUnit(it) },
+                                onQualityModeChange = { viewModel.setQualityMode(it) },
+                                onToggleGauge = { viewModel.toggleGauge() }
+                            )
+                        }
+                        else -> {
+                            RegionResultsSection(
+                                props = state.regionResult,
+                                condition = condition,
+                                precision = state.decimalPlaces,
+                                useScientificNotation = state.useScientificNotation
+                            )
+                        }
                     }
                 }
             }
@@ -160,7 +174,7 @@ fun SteamScreen(
 }
 
 @Composable
-private fun UnifiedInputSection(state: SteamUiState, viewModel: SteamViewModel) {
+private fun UnifiedInputSection(state: SteamUiState, viewModel: ThermoViewModel) {
     val tEnabled = !(state.isSaturatedEnabled && state.lastEdited == LastEdited.PRESSURE)
     val pEnabled = !(state.isSaturatedEnabled && state.lastEdited == LastEdited.TEMPERATURE)
 
@@ -176,7 +190,6 @@ private fun UnifiedInputSection(state: SteamUiState, viewModel: SteamViewModel) 
     }
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Row 1: Temperature | unit toggle | Sat checkbox
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -202,7 +215,6 @@ private fun UnifiedInputSection(state: SteamUiState, viewModel: SteamViewModel) 
             }
         }
 
-        // Row 2: Pressure | unit selector
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -215,7 +227,7 @@ private fun UnifiedInputSection(state: SteamUiState, viewModel: SteamViewModel) 
                 modifier = Modifier.weight(1f)
             )
             UnitDropdown(
-                selected = pressureOptions.first { it.name == "${state.pressureUnit.label} ${if (state.isGauge) "g" else "abs"}" },
+                selected = pressureOptions.first { it.name.startsWith(state.pressureUnit.label) && it.name.endsWith(if (state.isGauge) "g" else "abs") },
                 units = pressureOptions,
                 onSelected = {
                     viewModel.setPressureUnit(
@@ -288,8 +300,6 @@ private fun TempUnitSelector(currentUnit: TempUnit, onSelect: (TempUnit) -> Unit
     }
 }
 
-// ── Condition badge ──
-
 private fun conditionBadgeColors(condition: SteamCondition): Pair<Color, Color> = when (condition) {
     SteamCondition.SATURATED -> Pair(Color(0xFFB3D4FC), Color(0xFF004A99))
     SteamCondition.SUPERHEATED -> Pair(Color(0xFFFFE0B2), Color(0xFFE65100))
@@ -311,8 +321,6 @@ private fun ConditionBadge(condition: SteamCondition) {
     )
 }
 
-// ── Saturated results ──
-
 @Composable
 private fun SaturatedResultsSection(
     point: SaturatedPoint?,
@@ -333,7 +341,7 @@ private fun SaturatedResultsSection(
     onToggleGauge: () -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Steam Properties", style = MaterialTheme.typography.titleLarge)
+        Text("Thermodynamics", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.width(8.dp))
         ConditionBadge(condition)
     }
@@ -385,21 +393,19 @@ private fun SaturatedResultsSection(
     if (showQuality) {
         Spacer(Modifier.height(16.dp))
 
-        // Title row with inline quality result
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Steam Quality", style = MaterialTheme.typography.titleLarge)
             qualityResult?.let { qr ->
                 Spacer(Modifier.width(8.dp))
                 SteamPropCard(
                     label = "Quality (x)",
-                    value = "${fmt(qr.quality)}%",
+                    value = "%",
                     modifier = Modifier
                 )
             }
         }
         Spacer(Modifier.height(8.dp))
 
-        // Mode toggle
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center
@@ -437,7 +443,6 @@ private fun SaturatedResultsSection(
         }
         Spacer(Modifier.height(8.dp))
 
-        // Input
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -523,8 +528,6 @@ private fun SaturatedResultsSection(
     }
 }
 
-// ── Region results (superheated, compressed liquid, supercritical) ──
-
 @Composable
 private fun RegionResultsSection(
     props: IAPWSIF97.SteamProperties?,
@@ -533,7 +536,7 @@ private fun RegionResultsSection(
     useScientificNotation: Boolean
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Steam Properties", style = MaterialTheme.typography.titleLarge)
+        Text("Thermodynamics", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.width(8.dp))
         ConditionBadge(condition)
     }
@@ -578,11 +581,166 @@ private fun RegionResultsSection(
     }
 }
 
-// ── Shared ──
-
 private fun imperial(v: Double, unit: String): String = "%.4f %s".format(v, unit)
 
 private data class PropEntry(val label: String, val value: String, val imperial: String? = null)
+
+@Composable
+private fun PsychroInputSection(state: SteamUiState, viewModel: ThermoViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SegmentedButton(
+                selected = state.psychroInputMode == PsychroInputMode.RH,
+                onClick = { viewModel.setPsychroInputMode(PsychroInputMode.RH) },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            ) { Text("Use RH") }
+            SegmentedButton(
+                selected = state.psychroInputMode == PsychroInputMode.WBT,
+                onClick = { viewModel.setPsychroInputMode(PsychroInputMode.WBT) },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            ) { Text("Use wet bulb") }
+        }
+
+        // DBT
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NumberField(
+                value = state.psychroDbt,
+                onValueChange = { viewModel.setPsychroDbt(it) },
+                label = "Dry Bulb Temp",
+                suffix = viewModel.tempUnitLabel(state.psychroTempUnit),
+                modifier = Modifier.weight(1f)
+            )
+            TempUnitSelector(
+                currentUnit = state.psychroTempUnit,
+                onSelect = { viewModel.setPsychroTempUnit(it) }
+            )
+        }
+
+        // RH or WBT
+        if (state.psychroInputMode == PsychroInputMode.RH) {
+            NumberField(
+                value = state.psychroRh,
+                onValueChange = { viewModel.setPsychroRh(it) },
+                label = "Relative Humidity",
+                suffix = "%",
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            NumberField(
+                value = state.psychroWbt,
+                onValueChange = { viewModel.setPsychroWbt(it) },
+                label = "Wet Bulb Temp",
+                suffix = viewModel.tempUnitLabel(state.psychroTempUnit),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        // Atmospheric pressure
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NumberField(
+                value = state.psychroPAtm,
+                onValueChange = { viewModel.setPsychroPAtm(it) },
+                label = "Atm Pressure",
+                modifier = Modifier.weight(1f)
+            )
+            UnitDropdown(
+                selected = ConversionUnit(state.psychroPAtmUnit.label, state.psychroPAtmUnit.label, 1.0),
+                units = PsychroPressUnit.entries.map { ConversionUnit(it.label, it.label, 1.0) },
+                onSelected = {
+                    val unit = PsychroPressUnit.entries.first { u -> u.label == it.name }
+                    viewModel.setPsychroPAtmUnit(unit)
+                },
+                label = "Unit",
+                modifier = Modifier.weight(0.8f)
+            )
+        }
+
+        if (state.psychroError != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = state.psychroError,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+    }
+}
+
+@Composable
+private fun PsychroResultsSection(state: SteamUiState) {
+    val result = state.psychroResult ?: return
+    Spacer(Modifier.height(16.dp))
+    Text("Psychrometric Properties", style = MaterialTheme.typography.titleLarge)
+    Spacer(Modifier.height(8.dp))
+
+    val prec = state.decimalPlaces.coerceIn(0, 6)
+    val fmt = { v: Double ->
+        if (state.useScientificNotation) "%.${prec}e".format(v)
+        else "%.${prec}f".format(v)
+    }
+
+    val rows = buildList {
+        add("Humidity Ratio (W)" to "${fmt(result.w)} kg/kg" to imperial(result.w * 7000.0, "gr/lb"))
+        add("Dew Point" to "${fmt(result.dpt_C)}\u00b0C" to imperial(result.dpt_C * 9.0 / 5.0 + 32.0, "\u00b0F"))
+        if (state.psychroInputMode != PsychroInputMode.WBT) {
+            add("Wet Bulb" to "${fmt(result.twb_C)}\u00b0C" to null)
+        }
+        add("Specific Volume (v)" to "${fmt(result.v)} m\u00b3/kg" to imperial(result.v * 16.0185, "ft\u00b3/lb"))
+        add("Specific Enthalpy (h)" to "${fmt(result.h)} kJ/kg" to imperial(result.h * 0.4299, "Btu/lb"))
+        add("Vapor Pressure (p_v)" to "${fmt(result.p_v_kPa)} kPa" to imperial(result.p_v_kPa * 0.145038, "psi"))
+        add("Degree of Saturation (\u03bc)" to "${fmt(result.mu)}" to null)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.chunked(2).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEach { (labelValue, imp) ->
+                    SteamPropCard(
+                        label = labelValue.first,
+                        value = labelValue.second,
+                        imperial = imp,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text("Psychrometric Chart", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+
+        val pAtmPa = (state.psychroPAtm.toDoubleOrNull() ?: 101.325) * state.psychroPAtmUnit.toPa
+        PsychrometricChart(
+            result = result,
+            pAtmPa = pAtmPa,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+    }
+}
 
 @Composable
 private fun SteamPropCard(

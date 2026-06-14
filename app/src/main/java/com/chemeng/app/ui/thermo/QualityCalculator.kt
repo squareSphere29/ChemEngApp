@@ -1,6 +1,6 @@
-package com.chemeng.app.ui.steam
+﻿package com.chemeng.app.ui.thermo
 
-import com.chemeng.app.data.steam.SaturatedPoint
+import com.chemeng.app.data.thermo.SaturatedPoint
 
 data class QualityResult(
     val quality: Double,

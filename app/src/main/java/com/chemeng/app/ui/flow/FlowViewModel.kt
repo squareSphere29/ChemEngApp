@@ -28,7 +28,7 @@ enum class FlowRegime { LAMINAR, TRANSITIONAL, TURBULENT }
 enum class PumpMedium { PUMP, COMPRESSOR }
 enum class FlowMedium { LIQUID, GAS, TWO_PHASE }
 enum class ValveMode { CV, RESTRICTION }
-enum class ValveFluidType { LIQUID, GAS, STEAM }
+enum class ValveFluidType { LIQUID }
 enum class RestrictionType { ORIFICE, NOZZLE, VENTURI }
 enum class TapType { CORNER, FLANGE, D_D2 }
 enum class RestrictionSolveFor { FLOW, DP }
@@ -195,11 +195,9 @@ data class PumpUiState(
     val valveFluidType: ValveFluidType = ValveFluidType.LIQUID,
     val valveFlowRate: String = "",
     val valveFlowUnit: ConversionUnit = FlowUnits.baseVolumetric,
-    val valveMassUnit: ConversionUnit = FlowUnits.baseMass,
     val valveSg: String = "1.0",
     val valveDeltaP: String = "",
-    val valveInletP: String = "",
-    val valveInletT: String = "",
+    val valvePressUnit: ConversionUnit = PumpUnits.basePress,
     val cvResult: String = "",
     val restrictionType: RestrictionType = RestrictionType.ORIFICE,
     val restrictionPipeId: String = "",
@@ -209,6 +207,8 @@ data class PumpUiState(
     val tapType: TapType = TapType.CORNER,
     val restrictionDensity: String = "",
     val restrictionDensityUnit: ConversionUnit = ConversionUnit("kg/m\u00b3", "kg/m\u00b3", 1.0, isSi = true),
+    val restrictionPressUnit: ConversionUnit = PumpUnits.basePress,
+    val restrictionDiameterUnit: ConversionUnit = ConversionUnit("mm", "mm", 1.0, isSi = true),
     val restrictionResult: String = "",
     val error: String? = null
 )
@@ -226,9 +226,9 @@ object PumpUnits {
     )
     val basePress = pressUnits.first()
     val tempUnits = listOf(
-        ConversionUnit("\u00b0C", "\u00b0C", 1.0, isSi = true),
-        ConversionUnit("\u00b0F", "\u00b0F", 0.555556),
-        ConversionUnit("K", "K", 1.0)
+        ConversionUnit("\u00b0C", "\u00b0C", 1.0, offset = 0.0, isSi = true),
+        ConversionUnit("\u00b0F", "\u00b0F", 0.555556, offset = -32.0),
+        ConversionUnit("K", "K", 1.0, offset = -273.15)
     )
     val baseTemp = tempUnits.first()
 }
@@ -405,10 +405,6 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
         _pumpState.value = _pumpState.value.copy(valveMode = mode)
     }
 
-    fun setValveFluidType(ft: ValveFluidType) {
-        _pumpState.value = _pumpState.value.copy(valveFluidType = ft)
-    }
-
     fun setValveFlowRate(value: String) {
         _pumpState.value = _pumpState.value.copy(valveFlowRate = value)
         calcCv()
@@ -424,26 +420,65 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
         calcCv()
     }
 
-    fun setValveInletP(value: String) {
-        _pumpState.value = _pumpState.value.copy(valveInletP = value)
-        calcCv()
-    }
-
-    fun setValveInletT(value: String) {
-        _pumpState.value = _pumpState.value.copy(valveInletT = value)
+    fun setValvePressUnit(unit: ConversionUnit) {
+        val s = _pumpState.value
+        val old = s.valvePressUnit
+        if (old == unit) return
+        _pumpState.value = s.copy(
+            valvePressUnit = unit,
+            valveDeltaP = convertValue(s.valveDeltaP, old, unit)
+        )
         calcCv()
     }
 
     fun setValveFlowUnit(unit: ConversionUnit) {
-        _pumpState.value = _pumpState.value.copy(valveFlowUnit = unit)
+        val s = _pumpState.value
+        val old = s.valveFlowUnit
+        if (old == unit) return
+        _pumpState.value = s.copy(
+            valveFlowUnit = unit,
+            valveFlowRate = convertValue(s.valveFlowRate, old, unit)
+        )
+        calcCv()
     }
 
-    fun setValveMassUnit(unit: ConversionUnit) {
-        _pumpState.value = _pumpState.value.copy(valveMassUnit = unit)
+    fun setRestrictionDensity(value: String) {
+        _pumpState.value = _pumpState.value.copy(restrictionDensity = value)
+        calcRestriction()
     }
 
     fun setRestrictionDensityUnit(unit: ConversionUnit) {
-        _pumpState.value = _pumpState.value.copy(restrictionDensityUnit = unit)
+        val s = _pumpState.value
+        val old = s.restrictionDensityUnit
+        if (old == unit) return
+        _pumpState.value = s.copy(
+            restrictionDensityUnit = unit,
+            restrictionDensity = convertValue(s.restrictionDensity, old, unit)
+        )
+        calcRestriction()
+    }
+
+    fun setRestrictionPressUnit(unit: ConversionUnit) {
+        val s = _pumpState.value
+        val old = s.restrictionPressUnit
+        if (old == unit) return
+        _pumpState.value = s.copy(
+            restrictionPressUnit = unit,
+            restrictionDeltaP = convertValue(s.restrictionDeltaP, old, unit)
+        )
+        calcRestriction()
+    }
+
+    fun setRestrictionDiameterUnit(unit: ConversionUnit) {
+        val s = _pumpState.value
+        val old = s.restrictionDiameterUnit
+        if (old == unit) return
+        _pumpState.value = s.copy(
+            restrictionDiameterUnit = unit,
+            restrictionPipeId = convertValue(s.restrictionPipeId, old, unit),
+            restrictionOrificeId = convertValue(s.restrictionOrificeId, old, unit)
+        )
+        calcRestriction()
     }
 
     fun setRestrictionType(rt: RestrictionType) {
@@ -1191,33 +1226,12 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
         if (dP <= 0) return
         val sg = s.valveSg.toDoubleOrNull() ?: 1.0
 
-        val cv: Double? = when (s.valveFluidType) {
-            ValveFluidType.LIQUID -> {
-                val qM3s = UnitConverter.convert(Q, s.valveFlowUnit, FlowUnits.baseVolumetric)
-                val qGpm = qM3s / 0.00006309
-                val dPsi = dP * 14.5038
-                if (dPsi <= 0) null else ValveFormulas.cvLiquid(qGpm, sg, dPsi)
-            }
-            ValveFluidType.GAS -> {
-                val P1 = s.valveInletP.toDoubleOrNull() ?: return
-                val qM3s = UnitConverter.convert(Q, s.valveFlowUnit, FlowUnits.baseVolumetric)
-                val qScfh = qM3s / 7.8658e-6
-                val dPsi = dP * 14.5038
-                val p1Psi = P1 * 14.5038
-                val tR = (s.valveInletT.toDoubleOrNull() ?: 20.0) * 9.0 / 5.0 + 32.0 + 460.0
-                if (dPsi <= 0 || p1Psi <= 0) null
-                else ValveFormulas.cvGas(qScfh, sg, tR, dPsi, p1Psi)
-            }
-            ValveFluidType.STEAM -> {
-                val P1 = s.valveInletP.toDoubleOrNull() ?: return
-                val kgps = UnitConverter.convert(Q, s.valveFlowUnit, FlowUnits.baseMass)
-                val wLbh = kgps * 7936.64
-                val dPsi = dP * 14.5038
-                val p1Psi = P1 * 14.5038
-                if (dPsi <= 0 || p1Psi <= 0) null
-                else ValveFormulas.cvSteam(wLbh, dPsi, p1Psi)
-            }
-        }
+        val dP_bar = UnitConverter.convert(dP, s.valvePressUnit, PumpUnits.basePress)
+        val dPsi = dP_bar * 14.5038
+
+        val qM3s = UnitConverter.convert(Q, s.valveFlowUnit, FlowUnits.baseVolumetric)
+        val qGpm = qM3s / 0.00006309
+        val cv = if (dPsi <= 0) null else ValveFormulas.cvLiquid(qGpm, sg, dPsi)
         if (cv != null) {
             _pumpState.value = s.copy(cvResult = formatSci(cv), error = null)
         }
@@ -1225,19 +1239,23 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun calcRestriction() {
         val s = _pumpState.value
-        val pipeIdMm = s.restrictionPipeId.toDoubleOrNull()
-        val orificeIdMm = s.restrictionOrificeId.toDoubleOrNull()
-        val dP = s.restrictionDeltaP.toDoubleOrNull()
-        if (pipeIdMm == null || orificeIdMm == null || dP == null || pipeIdMm <= 0 || orificeIdMm <= 0 || dP <= 0) {
+        val pipeIdRaw = s.restrictionPipeId.toDoubleOrNull()
+        val orificeIdRaw = s.restrictionOrificeId.toDoubleOrNull()
+        val dPRaw = s.restrictionDeltaP.toDoubleOrNull()
+        if (pipeIdRaw == null || orificeIdRaw == null || dPRaw == null || pipeIdRaw <= 0 || orificeIdRaw <= 0 || dPRaw <= 0) {
             _pumpState.value = s.copy(restrictionResult = "", error = null); return
         }
+        val pipeIdMm = UnitConverter.convert(pipeIdRaw, s.restrictionDiameterUnit, ConversionUnit("mm", "mm", 1.0, isSi = true))
+        val orificeIdMm = UnitConverter.convert(orificeIdRaw, s.restrictionDiameterUnit, ConversionUnit("mm", "mm", 1.0, isSi = true))
         val beta = orificeIdMm / pipeIdMm
         if (beta <= 0 || beta >= 1) return
-        val dPpa = dP * 1e5
+        val dPbar = UnitConverter.convert(dPRaw, s.restrictionPressUnit, PumpUnits.basePress)
+        val dPpa = dPbar * 1e5
         val rho = s.restrictionDensity.toDoubleOrNull() ?: 1000.0
+        val rhoConverted = UnitConverter.convert(rho, s.restrictionDensityUnit, ConversionUnit("kg/m\u00b3", "kg/m\u00b3", 1.0, isSi = true))
         val A2 = PI * (orificeIdMm / 2000.0).pow(2)
         val Cd = RestrictionFormulas.orificeCd(beta, pipeIdMm)
-        val qm3s = RestrictionFormulas.massFlow(Cd, A2, beta, dPpa, rho)
+        val qm3s = RestrictionFormulas.massFlow(Cd, A2, beta, dPpa, rhoConverted)
         val flow = qm3s * 3600.0
         _pumpState.value = s.copy(
             restrictionResult = formatSci(flow) + " m\u00b3/h",
@@ -1264,6 +1282,12 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
         val A = 8.07131; val B = 1730.63; val C = 233.426
         val pMmHg = 10.0.pow(A - B / (C + tempC))
         return pMmHg * 0.00133322
+    }
+
+    private fun convertValue(value: String, fromUnit: ConversionUnit, toUnit: ConversionUnit): String {
+        val num = value.toDoubleOrNull() ?: return value
+        val converted = UnitConverter.convert(num, fromUnit, toUnit)
+        return formatSci(converted)
     }
 
     private fun formatSci(value: Double): String {

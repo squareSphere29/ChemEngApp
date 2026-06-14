@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.chemeng.app.data.conversion.ConversionUnit
 import com.chemeng.app.data.fluid.FluidPreset
 import com.chemeng.app.ui.components.FluidPresetSelector
 import com.chemeng.app.ui.components.NumberField
@@ -109,26 +110,20 @@ private fun CvSizingContent(
         Spacer(Modifier.height(12.dp))
     }
 
-    Spacer(Modifier.height(8.dp))
-    Text("Fluid", style = MaterialTheme.typography.titleMedium)
-    Spacer(Modifier.height(8.dp))
-
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        ValveFluidType.entries.forEachIndexed { i, ft ->
-            SegmentedButton(
-                selected = ps.valveFluidType == ft,
-                onClick = { viewModel.setValveFluidType(ft) },
-                shape = SegmentedButtonDefaults.itemShape(index = i, count = ValveFluidType.entries.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.primary,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) { Text(ft.name.lowercase().replaceFirstChar { it.uppercase() }) }
-        }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer
+        )
+    ) {
+        Text(
+            text = "Liquid only \u2014 Cv per Crane TP-410 is defined for water at 60\u00b0F, \u0394P = 1 psi",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.padding(12.dp)
+        )
     }
-
     Spacer(Modifier.height(8.dp))
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -143,38 +138,20 @@ private fun CvSizingContent(
         )
         UnitDropdown(
             selected = ps.valveFlowUnit,
-            units = if (ps.valveFluidType == ValveFluidType.LIQUID) FlowUnits.volumetricUnits else FlowUnits.massUnits,
+            units = FlowUnits.volumetricUnits,
             onSelected = { viewModel.setValveFlowUnit(it) },
             label = "Unit",
             modifier = Modifier.weight(1f)
         )
     }
 
-    when (ps.valveFluidType) {
-        ValveFluidType.LIQUID -> {
-            Spacer(Modifier.height(8.dp))
-            NumberField(value = ps.valveSg, onValueChange = { viewModel.setValveSg(it) }, label = "Specific Gravity (SG)", suffix = "")
-            Spacer(Modifier.height(8.dp))
-            NumberField(value = ps.valveDeltaP, onValueChange = { viewModel.setValveDeltaP(it) }, label = "Pressure Drop (ΔP)", suffix = "bar")
-        }
-        ValveFluidType.GAS -> {
-            Spacer(Modifier.height(8.dp))
-            NumberField(value = ps.valveSg, onValueChange = { viewModel.setValveSg(it) }, label = "Specific Gravity (SG)", suffix = "")
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                NumberField(value = ps.valveInletP, onValueChange = { viewModel.setValveInletP(it) }, label = "Inlet Pressure", modifier = Modifier.weight(1f), suffix = "bar")
-                NumberField(value = ps.valveDeltaP, onValueChange = { viewModel.setValveDeltaP(it) }, label = "ΔP", modifier = Modifier.weight(1f), suffix = "bar")
-            }
-            Spacer(Modifier.height(8.dp))
-            NumberField(value = ps.valveInletT, onValueChange = { viewModel.setValveInletT(it) }, label = "Inlet Temperature", suffix = "°C")
-        }
-        ValveFluidType.STEAM -> {
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                NumberField(value = ps.valveInletP, onValueChange = { viewModel.setValveInletP(it) }, label = "Inlet Pressure", modifier = Modifier.weight(1f), suffix = "bar")
-                NumberField(value = ps.valveDeltaP, onValueChange = { viewModel.setValveDeltaP(it) }, label = "ΔP", modifier = Modifier.weight(1f), suffix = "bar")
-            }
-        }
+    val pressUnits = PumpUnits.pressUnits
+
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        NumberField(value = ps.valveSg, onValueChange = { viewModel.setValveSg(it) }, label = "SG", modifier = Modifier.weight(1f))
+        NumberField(value = ps.valveDeltaP, onValueChange = { viewModel.setValveDeltaP(it) }, label = "\u0394P", modifier = Modifier.weight(1f))
+        UnitDropdown(selected = ps.valvePressUnit, units = pressUnits, onSelected = { viewModel.setValvePressUnit(it) }, label = "", modifier = Modifier.weight(0.7f))
     }
 }
 
@@ -220,26 +197,21 @@ private fun RestrictionContent(
         }
     }
 
-    Spacer(Modifier.height(12.dp))
+    val pressUnits = PumpUnits.pressUnits
+    val diameterUnits = listOf(
+        ConversionUnit("mm", "mm", 1.0, isSi = true),
+        ConversionUnit("in", "in", 25.4)
+    )
+
+    Spacer(Modifier.height(8.dp))
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        NumberField(
-            value = ps.restrictionPipeId,
-            onValueChange = { viewModel.setRestrictionPipeId(it) },
-            label = "Pipe ID",
-            suffix = "mm",
-            modifier = Modifier.weight(1f)
-        )
-        NumberField(
-            value = ps.restrictionOrificeId,
-            onValueChange = { viewModel.setRestrictionOrificeId(it) },
-            label = "Orifice ID",
-            suffix = "mm",
-            modifier = Modifier.weight(1f)
-        )
+        NumberField(value = ps.restrictionPipeId, onValueChange = { viewModel.setRestrictionPipeId(it) }, label = "Pipe ID", modifier = Modifier.weight(1f))
+        NumberField(value = ps.restrictionOrificeId, onValueChange = { viewModel.setRestrictionOrificeId(it) }, label = "Orifice ID", modifier = Modifier.weight(1f))
+        UnitDropdown(selected = ps.restrictionDiameterUnit, units = diameterUnits, onSelected = { viewModel.setRestrictionDiameterUnit(it) }, label = "", modifier = Modifier.weight(0.7f))
     }
 
     if (ps.restrictionType == RestrictionType.ORIFICE) {
@@ -277,22 +249,18 @@ private fun RestrictionContent(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        NumberField(
-            value = ps.restrictionDeltaP,
-            onValueChange = { viewModel.setRestrictionDeltaP(it) },
-            label = "ΔP",
-            suffix = if (ps.restrictionSolveFor == RestrictionSolveFor.FLOW) "bar" else "",
-            modifier = Modifier.weight(1f)
-        )
+        NumberField(value = ps.restrictionDeltaP, onValueChange = { viewModel.setRestrictionDeltaP(it) }, label = "\u0394P", modifier = Modifier.weight(1f))
+        UnitDropdown(selected = ps.restrictionPressUnit, units = pressUnits, onSelected = { viewModel.setRestrictionPressUnit(it) }, label = "", modifier = Modifier.weight(0.7f))
+        NumberField(value = ps.restrictionDensity, onValueChange = { viewModel.setRestrictionDensity(it) }, label = "Density", modifier = Modifier.weight(1f))
         UnitDropdown(
             selected = ps.restrictionDensityUnit,
             units = listOf(
-                com.chemeng.app.data.conversion.ConversionUnit("kg/m\u00b3", "kg/m\u00b3", 1.0, isSi = true),
-                com.chemeng.app.data.conversion.ConversionUnit("lb/ft\u00b3", "lb/ft\u00b3", 16.0185)
+                ConversionUnit("kg/m\u00b3", "kg/m\u00b3", 1.0, isSi = true),
+                ConversionUnit("lb/ft\u00b3", "lb/ft\u00b3", 16.0185)
             ),
             onSelected = { viewModel.setRestrictionDensityUnit(it) },
-            label = "Density Unit",
-            modifier = Modifier.weight(1f)
+            label = "",
+            modifier = Modifier.weight(0.7f)
         )
     }
 }

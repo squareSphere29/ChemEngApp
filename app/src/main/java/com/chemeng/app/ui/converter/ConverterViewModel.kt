@@ -20,7 +20,7 @@ data class ConverterUiState(
     val toUnit: ConversionUnit? = null,
     val inputValue: String = "",
     val result: String = "",
-    val precision: Int = 4,
+    val decimalPlaces: Int = 4,
     val useScientificNotation: Boolean = false
 )
 
@@ -34,8 +34,8 @@ class ConverterViewModel(application: Application) : AndroidViewModel(applicatio
     init {
         loadCategories()
         viewModelScope.launch {
-            preferences.precision.collect { prec ->
-                _state.value = _state.value.copy(precision = prec)
+            preferences.decimalPlaces.collect { dec ->
+                _state.value = _state.value.copy(decimalPlaces = dec)
                 recalculate()
             }
         }
@@ -99,10 +99,6 @@ class ConverterViewModel(application: Application) : AndroidViewModel(applicatio
         recalculate()
     }
 
-    fun setPrecision(precision: Int) {
-        viewModelScope.launch { preferences.setPrecision(precision) }
-    }
-
     private fun recalculate() {
         val s = _state.value
         val from = s.fromUnit ?: return
@@ -112,11 +108,11 @@ class ConverterViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         val result = UnitConverter.convert(input, from, to)
-        _state.value = s.copy(result = formatResult(result, s.precision, s.useScientificNotation))
+        _state.value = s.copy(result = formatResult(result, s.decimalPlaces, s.useScientificNotation))
     }
 
-    private fun formatResult(value: Double, precision: Int, useSci: Boolean): String {
-        val prec = precision.coerceIn(0, 6)
+    private fun formatResult(value: Double, decimalPlaces: Int, useSci: Boolean): String {
+        val prec = decimalPlaces.coerceIn(0, 6)
         return if (useSci) "%.${prec}e".format(value)
         else "%.${prec}f".format(value)
     }

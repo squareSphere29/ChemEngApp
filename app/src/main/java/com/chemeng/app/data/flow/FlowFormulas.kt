@@ -8,16 +8,6 @@ object ValveFormulas {
         if (deltaPPsi <= 0) return 0.0
         return qGpm * sqrt(sg / deltaPPsi)
     }
-
-    fun cvGas(qScfh: Double, sg: Double, tDegR: Double, deltaPPsi: Double, p2Psi: Double): Double {
-        if (deltaPPsi <= 0 || p2Psi <= 0) return 0.0
-        return qScfh * sqrt(sg * tDegR / (deltaPPsi * p2Psi)) / 1360.0
-    }
-
-    fun cvSteam(wLbH: Double, deltaPPsi: Double, p2Psi: Double): Double {
-        if (deltaPPsi <= 0 || p2Psi <= 0) return 0.0
-        return wLbH / (2.1 * sqrt(deltaPPsi * p2Psi))
-    }
 }
 
 object PumpFormulas {

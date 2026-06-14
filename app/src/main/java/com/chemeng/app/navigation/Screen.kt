@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 const val ROUTE_FLOW_PIPE = "flow/pipe"
 const val ROUTE_FLOW_PUMP = "flow/pump"
 const val ROUTE_FLOW_VALVES = "flow/valves"
+const val ROUTE_PSYCHRO = "steam/psychro"
 
 data class SubModeItem(
     val label: String,
