@@ -1,6 +1,7 @@
 package com.chemeng.app.data.thermo
 
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 object IAPWSIF97 {
@@ -11,8 +12,6 @@ object IAPWSIF97 {
     // Region 1 constants
     private const val R1_P_STAR = 16.53
     private const val R1_T_STAR = 1386.0
-    private const val R1_PI_OFF = 7.1
-    private const val R1_TAU_OFF = 1.222
 
     // Region 4 saturation coefficients (IAPWS-IF97 Revised Release 2014)
     private val n4 = doubleArrayOf(
@@ -187,7 +186,6 @@ object IAPWSIF97 {
         val pMPa = saturationPressure(T_K)
         if (pMPa.isNaN()) return null
         val liq = saturatedLiquid(T_K)
-        val isCritical = abs(T_K - 647.096) < 0.01
         return SaturationProperties(
             temperatureC = T_K - 273.15,
             pressureBar = pMPa * 10.0,
@@ -248,7 +246,7 @@ object IAPWSIF97 {
     private fun sumIdeal(tau: Double): Double {
         var sum = 0.0
         for (i in jo.indices) {
-            sum += no_ideal[i] * powInt(tau, jo[i])
+            sum += no_ideal[i] * tau.pow(jo[i])
         }
         return sum
     }
@@ -257,7 +255,7 @@ object IAPWSIF97 {
         var sum = 0.0
         for (i in jo.indices) {
             val j = jo[i]
-            sum += no_ideal[i] * j * powInt(tau, j - 1)
+            sum += no_ideal[i] * j * tau.pow(j - 1)
         }
         return sum
     }
@@ -266,7 +264,7 @@ object IAPWSIF97 {
         var sum = 0.0
         val t = tau - 0.5
         for (i in I.indices) {
-            sum += n[i] * powInt(pi, I[i]) * powInt(t, J[i])
+            sum += n[i] * pi.pow(I[i]) * t.pow(J[i])
         }
         return sum
     }
@@ -276,7 +274,7 @@ object IAPWSIF97 {
         val t = tau - 0.5
         for (i in I.indices) {
             if (I[i] == 0) continue
-            sum += n[i] * I[i] * powInt(pi, I[i] - 1) * powInt(t, J[i])
+            sum += n[i] * I[i] * pi.pow(I[i] - 1) * t.pow(J[i])
         }
         return sum
     }
@@ -286,7 +284,7 @@ object IAPWSIF97 {
         val t = tau - 0.5
         for (i in I.indices) {
             if (J[i] == 0) continue
-            sum += n[i] * J[i] * powInt(pi, I[i]) * powInt(t, J[i] - 1)
+            sum += n[i] * J[i] * pi.pow(I[i]) * t.pow(J[i] - 1)
         }
         return sum
     }
@@ -295,7 +293,7 @@ object IAPWSIF97 {
     private fun sumPoly(pi: Double, tau: Double, I: IntArray, J: IntArray, n: DoubleArray): Double {
         var sum = 0.0
         for (i in I.indices) {
-            sum += n[i] * powInt(pi, I[i]) * powInt(tau, J[i])
+            sum += n[i] * pi.pow(I[i]) * tau.pow(J[i])
         }
         return sum
     }
@@ -304,7 +302,7 @@ object IAPWSIF97 {
         var sum = 0.0
         for (i in I.indices) {
             if (I[i] == 0) continue
-            sum += n[i] * I[i] * powInt(pi, I[i] - 1) * powInt(tau, J[i])
+            sum += n[i] * I[i] * pi.pow(I[i] - 1) * tau.pow(J[i])
         }
         return sum
     }
@@ -313,7 +311,7 @@ object IAPWSIF97 {
         var sum = 0.0
         for (i in I.indices) {
             if (J[i] == 0) continue
-            sum += n[i] * J[i] * powInt(pi, I[i]) * powInt(tau, J[i] - 1)
+            sum += n[i] * J[i] * pi.pow(I[i]) * tau.pow(J[i] - 1)
         }
         return sum
     }

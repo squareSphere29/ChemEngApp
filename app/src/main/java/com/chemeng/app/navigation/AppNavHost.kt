@@ -12,27 +12,36 @@ import com.chemeng.app.ui.flow.FlowScreen
 import com.chemeng.app.ui.flow.FlowSubMode
 import com.chemeng.app.ui.thermo.ThermoMode
 import com.chemeng.app.ui.thermo.ThermoScreen
+import com.chemeng.app.ui.tool.ToolScreen
+import com.chemeng.app.ui.tool.ToolSubMode
 
 @Composable
 fun AppNavHost(
     navController: NavHostController,
     onDrawerOpen: () -> Unit,
+    flowSubMode: FlowSubMode,
+    thermoMode: ThermoMode,
+    toolSubMode: ToolSubMode = ToolSubMode.HEAT_EXCHANGER,
     modifier: Modifier = Modifier
 ) {
     NavHost(
         navController = navController,
-        startDestination = Screen.Converter.route,
+        startDestination = ROUTE_CONVERTER,
         modifier = modifier,
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
         popEnterTransition = { EnterTransition.None },
         popExitTransition = { ExitTransition.None }
     ) {
-        composable(Screen.Converter.route) { ConverterScreen(onDrawerOpen = onDrawerOpen) }
-        composable(ROUTE_FLOW_PIPE) { FlowScreen(subMode = FlowSubMode.PIPE, onDrawerOpen = onDrawerOpen) }
-        composable(ROUTE_FLOW_PUMP) { FlowScreen(subMode = FlowSubMode.PUMP, onDrawerOpen = onDrawerOpen) }
-        composable(ROUTE_FLOW_VALVES) { FlowScreen(subMode = FlowSubMode.VALVES, onDrawerOpen = onDrawerOpen) }
-        composable(Screen.Thermo.route) { ThermoScreen(onDrawerOpen = onDrawerOpen, initialMode = ThermoMode.STEAM) }
-        composable(ROUTE_PSYCHRO) { ThermoScreen(onDrawerOpen = onDrawerOpen, initialMode = ThermoMode.PSYCHRO) }
+        composable(ROUTE_CONVERTER) { ConverterScreen(onDrawerOpen = onDrawerOpen) }
+        composable(route = ROUTE_FLOW_PATTERN) {
+            FlowScreen(subMode = flowSubMode, onDrawerOpen = onDrawerOpen)
+        }
+        composable(route = ROUTE_STEAM_PATTERN) {
+            ThermoScreen(initialMode = thermoMode, onDrawerOpen = onDrawerOpen)
+        }
+        composable(route = ROUTE_TOOL_PATTERN) {
+            ToolScreen(onToggleDrawer = onDrawerOpen)
+        }
     }
 }

@@ -29,8 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -42,6 +41,7 @@ fun ResultCard(
     unit: String = ""
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
 
     val cardBlue = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.primaryContainer else Color(0xFFB3D4FC)
@@ -52,7 +52,7 @@ fun ResultCard(
                 val displayText = if (unit.isNotEmpty()) "$value $unit" else value
                 copyToClipboard(context, displayText)
                 copied = true
-                CoroutineScope(Dispatchers.Main).launch {
+                scope.launch {
                     delay(1500)
                     copied = false
                 }

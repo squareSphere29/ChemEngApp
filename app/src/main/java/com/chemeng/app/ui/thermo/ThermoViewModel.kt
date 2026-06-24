@@ -1,18 +1,25 @@
 ﻿package com.chemeng.app.ui.thermo
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.chemeng.app.data.settings.UserPreferences
+import com.chemeng.app.data.thermo.FluidEstResult
+import com.chemeng.app.data.thermo.FluidEstimator
+import com.chemeng.app.data.thermo.FluidPropEntry
 import com.chemeng.app.data.thermo.IAPWSIF97
 import com.chemeng.app.data.thermo.PsychroResult
 import com.chemeng.app.data.thermo.Psychrometrics
 import com.chemeng.app.data.thermo.SaturatedPoint
+import com.chemeng.app.data.thermo.VpMethod
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.math.abs
 
 enum class SteamCondition(val label: String) {
@@ -37,7 +44,7 @@ enum class PressureUnit(val toBar: Double, val label: String) {
     PSI(0.0689476, "psi")
 }
 
-enum class ThermoMode { STEAM, PSYCHRO }
+enum class ThermoMode { STEAM, PSYCHRO, FLUID_EST }
 
 enum class PsychroInputMode { RH, WBT }
 
@@ -87,7 +94,28 @@ data class SteamUiState(
     val psychroPAtm: String = "101.325",
     val psychroPAtmUnit: PsychroPressUnit = PsychroPressUnit.KPA,
     val psychroResult: PsychroResult? = null,
-    val psychroError: String? = null
+    val psychroError: String? = null,
+    // Fluid estimation fields
+    val fluidEstTempUnit: TempUnit = TempUnit.C,
+    val fluidEstTemp: String = "",
+    val fluidEstPress: String = "1.0",
+    val fluidEstPressUnit: PressureUnit = PressureUnit.BAR,
+    val fluidEstVpMethod: VpMethod = VpMethod.ANTOINE,
+    val fluidEstSelectedFluid: FluidPropEntry? = null,
+    val fluidEstCategory: String = "Water",
+    val fluidEstIsCustom: Boolean = false,
+    val fluidEstCustomName: String = "",
+    val fluidEstCustomTc: String = "",
+    val fluidEstCustomPc: String = "",
+    val fluidEstCustomOmega: String = "",
+    val fluidEstCustomMw: String = "",
+    val fluidEstCustomTb: String = "",
+    val fluidEstCustomAntoineA: String = "",
+    val fluidEstCustomAntoineB: String = "",
+    val fluidEstCustomAntoineC: String = "",
+    val fluidEstResult: FluidEstResult? = null,
+    val fluidEstError: String? = null,
+    val customFluids: List<FluidPropEntry> = emptyList()
 )
 
 class ThermoViewModel(application: Application) : AndroidViewModel(application) {
@@ -95,14 +123,17 @@ class ThermoViewModel(application: Application) : AndroidViewModel(application) 
     val state: StateFlow<SteamUiState> = _state.asStateFlow()
 
     private val preferences = UserPreferences(application)
-
-    fun tempUnitLabel(unit: TempUnit): String = when (unit) {
-        TempUnit.C -> "\u00b0C"
-        TempUnit.F -> "\u00b0F"
-        TempUnit.K -> "K"
-    }
+    private val prefs = application.getSharedPreferences("chemeng", Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true }
 
     init {
+        val saved = prefs.getString("custom_fluids", null)
+        if (saved != null) {
+            try {
+                val fluids: List<FluidPropEntry> = json.decodeFromString(saved)
+                _state.value = _state.value.copy(customFluids = fluids)
+            } catch (_: Exception) {}
+        }
         viewModelScope.launch {
             val unitIdx = preferences.tempUnit.first()
             val unit = TempUnit.entries.getOrElse(unitIdx) { TempUnit.C }
@@ -118,7 +149,17 @@ class ThermoViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun convertTemp(value: Double, from: TempUnit, to: TempUnit): Double = when (from) {
+    private fun persistCustomFluids(fluids: List<FluidPropEntry>) {
+        prefs.edit().putString("custom_fluids", json.encodeToString(fluids)).apply()
+    }
+
+    fun tempUnitLabel(unit: TempUnit): String = when (unit) {
+        TempUnit.C -> "\u00b0C"
+        TempUnit.F -> "\u00b0F"
+        TempUnit.K -> "K"
+    }
+
+    fun convertTemp(value: Double, from: TempUnit, to: TempUnit): Double = when (from) {
         TempUnit.C -> when (to) {
             TempUnit.C -> value
             TempUnit.F -> value * 9.0 / 5.0 + 32.0
@@ -249,7 +290,7 @@ class ThermoViewModel(application: Application) : AndroidViewModel(application) 
         _state.value = _state.value.copy(
             thermoMode = mode, error = null, psychroError = null, psychroResult = null,
             saturatedResult = null, regionResult = null, condition = null,
-            qualityResult = null
+            qualityResult = null, fluidEstResult = null, fluidEstError = null
         )
     }
 
@@ -347,6 +388,9 @@ class ThermoViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun calculate() {
         val s = _state.value
+        if (s.temperature.isEmpty() || s.pressure.isEmpty()) {
+            return
+        }
         if (s.isSaturatedEnabled) {
             calcSaturated(s)
         } else {
@@ -553,5 +597,156 @@ class ThermoViewModel(application: Application) : AndroidViewModel(application) 
             qualityResult = qr,
             qualityError = if (qr.quality < 0 || qr.quality > 100) "Quality out of bounds" else null
         )
+    }
+
+    // ── Fluid Estimation ──
+
+    fun setFluidEstTemp(value: String) {
+        _state.value = _state.value.copy(fluidEstTemp = value, fluidEstResult = null, fluidEstError = null)
+        if (value.isNotEmpty()) calcFluidEst()
+    }
+
+    fun setFluidEstPress(value: String) {
+        _state.value = _state.value.copy(fluidEstPress = value, fluidEstResult = null, fluidEstError = null)
+        if (value.isNotEmpty() && _state.value.fluidEstTemp.isNotEmpty()) calcFluidEst()
+    }
+
+    fun setFluidEstPressUnit(unit: PressureUnit) {
+        val s = _state.value
+        val factor = s.fluidEstPressUnit.toBar / unit.toBar
+        val converted = s.fluidEstPress.toDoubleOrNull()?.let { "%.4f".format(it * factor) } ?: s.fluidEstPress
+        _state.value = s.copy(fluidEstPressUnit = unit, fluidEstPress = converted, fluidEstResult = null, fluidEstError = null)
+        if (converted.isNotEmpty() && s.fluidEstTemp.isNotEmpty()) calcFluidEst()
+    }
+
+    fun setFluidEstTempUnit(unit: TempUnit) {
+        val s = _state.value
+        if (unit == s.fluidEstTempUnit) return
+        val converted = s.fluidEstTemp.toDoubleOrNull()?.let { v ->
+            "%.2f".format(convertTemp(v, s.fluidEstTempUnit, unit))
+        } ?: ""
+        _state.value = s.copy(fluidEstTempUnit = unit, fluidEstTemp = converted, fluidEstResult = null, fluidEstError = null)
+        if (converted.isNotEmpty()) calcFluidEst()
+    }
+
+    fun setFluidEstVpMethod(method: VpMethod) {
+        _state.value = _state.value.copy(fluidEstVpMethod = method, fluidEstResult = null, fluidEstError = null)
+        if (_state.value.fluidEstTemp.isNotEmpty()) calcFluidEst()
+    }
+
+    fun setFluidEstCategory(category: String) {
+        _state.value = _state.value.copy(fluidEstCategory = category, fluidEstSelectedFluid = null,
+            fluidEstIsCustom = false, fluidEstResult = null, fluidEstError = null)
+    }
+
+    fun setFluidEstFluid(fluid: FluidPropEntry?) {
+        _state.value = _state.value.copy(fluidEstSelectedFluid = fluid, fluidEstIsCustom = false,
+            fluidEstResult = null, fluidEstError = null)
+        if (_state.value.fluidEstTemp.isNotEmpty()) calcFluidEst()
+    }
+
+    fun setFluidEstCustom(value: Boolean) {
+        _state.value = _state.value.copy(fluidEstIsCustom = value, fluidEstSelectedFluid = null,
+            fluidEstCategory = if (value) "Custom" else _state.value.fluidEstCategory,
+            fluidEstResult = null, fluidEstError = null)
+        if (value && _state.value.fluidEstTemp.isNotEmpty() && _state.value.fluidEstCustomTc.isNotEmpty()) calcFluidEst()
+    }
+
+    fun saveCustomFluid() {
+        val s = _state.value
+        val tc = s.fluidEstCustomTc.toDoubleOrNull()
+        val pc = s.fluidEstCustomPc.toDoubleOrNull()
+        val mw = s.fluidEstCustomMw.toDoubleOrNull()
+        if (tc == null || pc == null || mw == null) return
+        val name = s.fluidEstCustomName.ifEmpty { "Custom" }
+        val omega = s.fluidEstCustomOmega.toDoubleOrNull() ?: 0.0
+        val tb = s.fluidEstCustomTb.toDoubleOrNull() ?: 0.0
+        val aa = s.fluidEstCustomAntoineA.toDoubleOrNull() ?: 0.0
+        val ab = s.fluidEstCustomAntoineB.toDoubleOrNull() ?: 0.0
+        val ac = s.fluidEstCustomAntoineC.toDoubleOrNull() ?: 0.0
+        val newFluid = FluidPropEntry(
+            name = name, formula = "", category = "Custom",
+            Tc = tc, Pc = pc, omega = omega, Mw = mw, Tb = tb,
+            antoineA = aa, antoineB = ab, antoineC = ac
+        )
+        val existing = s.customFluids.indexOfFirst { it.name == name }
+        val updated = if (existing >= 0) s.customFluids.toMutableList().apply { set(existing, newFluid) }
+            else s.customFluids + newFluid
+        _state.value = s.copy(fluidEstIsCustom = false, fluidEstCategory = "Custom",
+            fluidEstSelectedFluid = newFluid, customFluids = updated,
+            fluidEstResult = null, fluidEstError = null)
+        persistCustomFluids(updated)
+        if (s.fluidEstTemp.isNotEmpty()) calcFluidEst()
+    }
+
+    fun deleteCustomFluid(name: String) {
+        val s = _state.value
+        val updated = s.customFluids.filter { it.name != name }
+        val newSelected = if (s.fluidEstSelectedFluid?.name == name) null else s.fluidEstSelectedFluid
+        _state.value = s.copy(customFluids = updated, fluidEstSelectedFluid = newSelected,
+            fluidEstResult = null, fluidEstError = null)
+        persistCustomFluids(updated)
+    }
+
+    fun setFluidEstCustomField(field: String, value: String) {
+        val s = _state.value
+        _state.value = when (field) {
+            "name" -> s.copy(fluidEstCustomName = value)
+            "tc" -> s.copy(fluidEstCustomTc = value)
+            "pc" -> s.copy(fluidEstCustomPc = value)
+            "omega" -> s.copy(fluidEstCustomOmega = value)
+            "mw" -> s.copy(fluidEstCustomMw = value)
+            "tb" -> s.copy(fluidEstCustomTb = value)
+            "antoineA" -> s.copy(fluidEstCustomAntoineA = value)
+            "antoineB" -> s.copy(fluidEstCustomAntoineB = value)
+            "antoineC" -> s.copy(fluidEstCustomAntoineC = value)
+            else -> s
+        }.copy(fluidEstResult = null, fluidEstError = null)
+        if (isCustomFluidReady() && s.fluidEstTemp.isNotEmpty()) calcFluidEst()
+    }
+
+    private fun isCustomFluidReady(): Boolean {
+        val s = _state.value
+        return s.fluidEstCustomTc.isNotEmpty() && s.fluidEstCustomPc.isNotEmpty() && s.fluidEstCustomMw.isNotEmpty()
+    }
+
+    private fun calcFluidEst() {
+        val s = _state.value
+        val tempInput = s.fluidEstTemp.toDoubleOrNull()
+        if (tempInput == null) { _state.value = s.copy(fluidEstError = "Enter temperature"); return }
+        val pressInput = s.fluidEstPress.toDoubleOrNull()
+        if (pressInput == null) { _state.value = s.copy(fluidEstError = "Enter pressure"); return }
+        val T_K = toCelsius(tempInput, s.fluidEstTempUnit) + 273.15
+        val P_bar = pressInput * s.fluidEstPressUnit.toBar
+        if (T_K <= 0) { _state.value = s.copy(fluidEstError = "Temperature must be > 0 K"); return }
+        if (P_bar <= 0) { _state.value = s.copy(fluidEstError = "Pressure must be > 0 bar"); return }
+
+        val fluid = if (s.fluidEstIsCustom) {
+            val tc = s.fluidEstCustomTc.toDoubleOrNull()
+            val pc = s.fluidEstCustomPc.toDoubleOrNull()
+            val omega = s.fluidEstCustomOmega.toDoubleOrNull() ?: 0.0
+            val mw = s.fluidEstCustomMw.toDoubleOrNull()
+            val tb = s.fluidEstCustomTb.toDoubleOrNull() ?: 0.0
+            if (tc == null || pc == null || mw == null) {
+                _state.value = s.copy(fluidEstError = "Enter Tc, Pc, and Mw for custom fluid"); return
+            }
+            val aa = s.fluidEstCustomAntoineA.toDoubleOrNull() ?: 0.0
+            val ab = s.fluidEstCustomAntoineB.toDoubleOrNull() ?: 0.0
+            val ac = s.fluidEstCustomAntoineC.toDoubleOrNull() ?: 0.0
+            FluidPropEntry(
+                name = s.fluidEstCustomName.ifEmpty { "Custom" },
+                formula = "",
+                category = "Other",
+                Tc = tc, Pc = pc, omega = omega, Mw = mw, Tb = tb,
+                antoineA = aa, antoineB = ab, antoineC = ac
+            )
+        } else {
+            s.fluidEstSelectedFluid ?: run {
+                _state.value = s.copy(fluidEstError = "Select a fluid"); return
+            }
+        }
+        if (T_K >= fluid.Tc) { _state.value = s.copy(fluidEstError = "Temperature must be below Tc"); return }
+        val result = FluidEstimator.estimate(fluid, T_K, P_bar, s.fluidEstVpMethod)
+        _state.value = s.copy(fluidEstResult = result, fluidEstError = result.error)
     }
 }

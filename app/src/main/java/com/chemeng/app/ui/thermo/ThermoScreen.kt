@@ -1,48 +1,22 @@
 ﻿package com.chemeng.app.ui.thermo
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,6 +26,8 @@ import com.chemeng.app.data.thermo.IAPWSIF97
 import com.chemeng.app.data.thermo.PsychroResult
 import com.chemeng.app.data.thermo.Psychrometrics
 import com.chemeng.app.data.thermo.SaturatedPoint
+import com.chemeng.app.data.thermo.FluidEstimator
+import com.chemeng.app.data.thermo.VpMethod
 import com.chemeng.app.ui.components.NumberField
 import com.chemeng.app.ui.components.UnitDropdown
 
@@ -78,7 +54,7 @@ fun ThermoScreen(
 ) {
     val state by viewModel.state.collectAsState()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(initialMode) {
         viewModel.setThermoMode(initialMode)
     }
 
@@ -90,20 +66,18 @@ fun ThermoScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onDrawerOpen) {
-                        Icon(
-                            imageVector = Icons.Default.Menu,
-                            contentDescription = "Open navigation",
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
+                        Icon(Icons.Default.Menu, "Menu", tint = MaterialTheme.colorScheme.onPrimary)
                     }
                     Text(
-                        text = "Thermodynamics",
+                        text = when (initialMode) {
+                            ThermoMode.STEAM -> "Steam Properties"
+                            ThermoMode.PSYCHRO -> "Psychrometrics"
+                            ThermoMode.FLUID_EST -> "Fluid Property Estimation"
+                        },
                         color = MaterialTheme.colorScheme.onPrimary,
                         style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.weight(1f)
@@ -113,64 +87,211 @@ fun ThermoScreen(
         }
     ) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
+            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)
         ) {
-            if (state.thermoMode == ThermoMode.PSYCHRO) {
-                PsychroInputSection(state = state, viewModel = viewModel)
-                PsychroResultsSection(state = state)
-            } else {
-                UnifiedInputSection(state = state, viewModel = viewModel)
-
-                val errMsg = state.error
-                if (errMsg != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = errMsg,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-
-                state.condition?.let { condition ->
-                    Spacer(Modifier.height(16.dp))
-                    when (condition) {
-                        SteamCondition.SATURATED -> {
-                            SaturatedResultsSection(
-                                point = state.saturatedResult,
-                                condition = condition,
-                                precision = state.decimalPlaces,
-                                useScientificNotation = state.useScientificNotation,
-                                pressureUnit = state.pressureUnit,
-                                isGauge = state.isGauge,
-                                showQuality = state.isSaturatedEnabled,
-                                qualityInput = state.qualityInput,
-                                qualityResult = state.qualityResult,
-                                qualityError = state.qualityError,
-                                enthalpyUnit = state.enthalpyUnit,
-                                qualityMode = state.qualityMode,
-                                onQualityChange = { viewModel.setQualityInput(it) },
-                                onEnthalpyUnitChange = { viewModel.setEnthalpyUnit(it) },
-                                onQualityModeChange = { viewModel.setQualityMode(it) },
-                                onToggleGauge = { viewModel.toggleGauge() }
-                            )
+            when (initialMode) {
+                ThermoMode.STEAM -> {
+                    UnifiedInputSection(state, viewModel)
+                    state.error?.let { ErrorText(it) }
+                    state.condition?.let { cond ->
+                        Spacer(Modifier.height(10.dp))
+                        if (cond == SteamCondition.SATURATED) {
+                            SaturatedResultsSection(state, viewModel)
+                        } else {
+                            RegionResultsSection(state.regionResult, cond, state.decimalPlaces, state.useScientificNotation)
                         }
-                        else -> {
-                            RegionResultsSection(
-                                props = state.regionResult,
-                                condition = condition,
-                                precision = state.decimalPlaces,
-                                useScientificNotation = state.useScientificNotation
-                            )
+                    }
+                }
+                ThermoMode.PSYCHRO -> {
+                    PsychroInputSection(state, viewModel)
+                    state.psychroError?.let { ErrorText(it) }
+                    state.psychroResult?.let { PsychroResultsSection(state) }
+                }
+                ThermoMode.FLUID_EST -> {
+                    FluidEstInputSection(state, viewModel)
+                    state.fluidEstError?.let { ErrorText(it) }
+                    state.fluidEstResult?.let { FluidEstResultsSection(state) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorText(msg: String) {
+    Spacer(Modifier.height(8.dp))
+    Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
+}
+
+private fun formatVal(v: Double, prec: Int, sci: Boolean): String {
+    return if (sci) "%.${prec}e".format(v) else "%.${prec}f".format(v)
+}
+
+@Composable
+private fun ResultGrid(items: List<PropEntry>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { entry ->
+                    SteamPropCard(entry.label, entry.value, Modifier.weight(1f).fillMaxHeight(), entry.imperial)
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FluidEstInputSection(state: SteamUiState, viewModel: ThermoViewModel) {
+    Text("Select Fluid", style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(8.dp))
+
+    val categoryOptions = remember { FluidEstimator.categories + "Custom" }
+    var catExpanded by remember { mutableStateOf(false) }
+    var catWidth by remember { mutableIntStateOf(0) }
+    var fluExpanded by remember { mutableStateOf(false) }
+    var fluWidth by remember { mutableIntStateOf(0) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f).onSizeChanged { catWidth = it.width }) {
+            OutlinedTextField(
+                value = state.fluidEstCategory, onValueChange = {}, readOnly = true, label = { Text("Category") },
+                modifier = Modifier.fillMaxWidth().clickable { catExpanded = true }, enabled = false,
+                colors = OutlinedTextFieldDefaults.colors(disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                    disabledBorderColor = MaterialTheme.colorScheme.outline, disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledContainerColor = MaterialTheme.colorScheme.surface)
+            )
+            DropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false },
+                modifier = Modifier.width(with(density) { catWidth.toDp() })) {
+                categoryOptions.forEach { cat ->
+                    DropdownMenuItem(text = { Text(cat) }, onClick = { viewModel.setFluidEstCategory(cat); catExpanded = false })
+                }
+            }
+        }
+        val fluidEnabled = !state.fluidEstIsCustom
+        val fluidDisplayValue = when { state.fluidEstIsCustom -> "Custom..."; state.fluidEstSelectedFluid != null -> state.fluidEstSelectedFluid!!.name; else -> "Select..." }
+        Box(Modifier.weight(1f).onSizeChanged { fluWidth = it.width }) {
+            OutlinedTextField(
+                value = fluidDisplayValue, onValueChange = {}, readOnly = true, label = { Text("Fluid") },
+                modifier = Modifier.fillMaxWidth().then(if (fluidEnabled) Modifier.clickable { fluExpanded = true } else Modifier),
+                enabled = false,
+                colors = OutlinedTextFieldDefaults.colors(
+                    disabledTextColor = if (state.fluidEstIsCustom) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    disabledBorderColor = MaterialTheme.colorScheme.outline, disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledContainerColor = MaterialTheme.colorScheme.surface)
+            )
+            if (fluidEnabled) {
+                DropdownMenu(expanded = fluExpanded, onDismissRequest = { fluExpanded = false },
+                    modifier = Modifier.width(with(density) { fluWidth.toDp() })) {
+                    if (state.fluidEstCategory == "Custom") {
+                        DropdownMenuItem(text = { Text("New Custom...") }, onClick = { viewModel.setFluidEstCustom(true); fluExpanded = false })
+                        if (state.customFluids.isNotEmpty()) {
+                            state.customFluids.forEach { f ->
+                                DropdownMenuItem(text = { Text(f.name) }, onClick = { viewModel.setFluidEstFluid(f); fluExpanded = false })
+                            }
+                        }
+                    } else {
+                        FluidEstimator.fluidsByCategory(state.fluidEstCategory).forEach { f ->
+                            DropdownMenuItem(text = { Text("${f.name} (${f.formula})") }, onClick = { viewModel.setFluidEstFluid(f); fluExpanded = false })
                         }
                     }
                 }
             }
         }
     }
+
+    if (state.fluidEstIsCustom) {
+        Spacer(Modifier.height(10.dp))
+        Text("Custom Fluid Data", style = MaterialTheme.typography.titleMedium)
+        NumberField(state.fluidEstCustomName, { viewModel.setFluidEstCustomField("name", it) }, "Name", modifier = Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            NumberField(state.fluidEstCustomTc, { viewModel.setFluidEstCustomField("tc", it) }, "Crit Temp, Tc", Modifier.weight(1f), "K")
+            NumberField(state.fluidEstCustomPc, { viewModel.setFluidEstCustomField("pc", it) }, "Crit Press, Pc", Modifier.weight(1f), "bar")
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            NumberField(state.fluidEstCustomOmega, { viewModel.setFluidEstCustomField("omega", it) }, "Acentric Factor, \u03c9", modifier = Modifier.weight(1f))
+            NumberField(state.fluidEstCustomMw, { viewModel.setFluidEstCustomField("mw", it) }, "Mol Weight, Mw", Modifier.weight(1f), "g/mol")
+        }
+        NumberField(state.fluidEstCustomTb, { viewModel.setFluidEstCustomField("tb", it) }, "Normal Boiling Point, Tb", modifier = Modifier.fillMaxWidth(), suffix = "K")
+        Text("Antoine Coeffs (log\u2081\u2080 P [bar])", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            NumberField(state.fluidEstCustomAntoineA, { viewModel.setFluidEstCustomField("antoineA", it) }, "A", modifier = Modifier.weight(1f))
+            NumberField(state.fluidEstCustomAntoineB, { viewModel.setFluidEstCustomField("antoineB", it) }, "B", modifier = Modifier.weight(1f))
+            NumberField(state.fluidEstCustomAntoineC, { viewModel.setFluidEstCustomField("antoineC", it) }, "C", modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { viewModel.saveCustomFluid() },
+                enabled = state.fluidEstCustomTc.isNotEmpty() && state.fluidEstCustomPc.isNotEmpty() && state.fluidEstCustomMw.isNotEmpty()) {
+                Text("Save Custom Fluid")
+            }
+            if (state.customFluids.isNotEmpty()) {
+                OutlinedButton(onClick = { showDeleteDialog = true }) { Text("Delete Saved...") }
+            }
+        }
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete Saved Custom Fluid") },
+            text = {
+                Column {
+                    state.customFluids.forEach { cf ->
+                        Row(Modifier.fillMaxWidth().clickable { viewModel.deleteCustomFluid(cf.name); showDeleteDialog = false }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(cf.name, Modifier.weight(1f))
+                            Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    Spacer(Modifier.height(10.dp))
+    Text("Conditions", style = MaterialTheme.typography.titleMedium)
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        NumberField(state.fluidEstTemp, { viewModel.setFluidEstTemp(it) }, "Temperature", modifier = Modifier.weight(1f))
+        TempUnitSelector(state.fluidEstTempUnit, { viewModel.setFluidEstTempUnit(it) })
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        NumberField(state.fluidEstPress, { viewModel.setFluidEstPress(it) }, "Pressure", modifier = Modifier.weight(1f))
+        UnitDropdown(pressureOptions.first { it.name.startsWith(state.fluidEstPressUnit.label) && !it.name.endsWith("g") }, pressureOptions.filter { !it.name.endsWith("g") }, { viewModel.setFluidEstPressUnit(if (it.name.startsWith("kPa")) PressureUnit.KPA else if (it.name.startsWith("psi")) PressureUnit.PSI else PressureUnit.BAR) }, "Unit", Modifier.weight(0.8f))
+    }
+
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Vapor Pressure Method:", style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.width(8.dp))
+        VpMethod.entries.forEach { m ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { viewModel.setFluidEstVpMethod(m) }.padding(end = 12.dp)) {
+                RadioButton(selected = state.fluidEstVpMethod == m, onClick = null)
+                Text(m.name.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FluidEstResultsSection(state: SteamUiState) {
+    val res = state.fluidEstResult ?: return
+    val p = state.decimalPlaces; val s = state.useScientificNotation
+    val items = mutableListOf<PropEntry>()
+    res.vaporPressure_bar?.let { items.add(PropEntry("Vapor Pressure", formatVal(it, p, s) + " bar")) }
+    res.liquidDensity_kgm3?.let { items.add(PropEntry("Liquid Density", formatVal(it, p, s) + " kg/m\u00b3")) }
+    res.gasDensity_kgm3?.let { items.add(PropEntry("Gas Density", formatVal(it, p, s) + " kg/m\u00b3")) }
+    res.compressibilityZ?.let { items.add(PropEntry("Z factor", formatVal(it, p, s))) }
+    res.liquidViscosity_Pas?.let { items.add(PropEntry("Liquid Viscosity", formatVal(it * 1000.0, p, s) + " cP")) }
+    res.gasViscosity_Pas?.let { items.add(PropEntry("Gas Viscosity", formatVal(it * 1e6, p, s) + " \u03bcPa\u00b7s")) }
+    res.liquidThermCond_Wmk?.let { items.add(PropEntry("Liquid k", formatVal(it, p, s) + " W/(m\u00b7K)")) }
+    res.gasThermCond_Wmk?.let { items.add(PropEntry("Gas k", formatVal(it, p, s) + " W/(m\u00b7K)")) }
+    res.surfaceTension_Nm?.let { items.add(PropEntry("Surface Tension", formatVal(it * 1000.0, p, s) + " mN/m")) }
+    
+    Text("Estimated Properties", style = MaterialTheme.typography.titleLarge)
+    Spacer(Modifier.height(8.dp))
+    ResultGrid(items)
 }
 
 @Composable
@@ -179,349 +300,114 @@ private fun UnifiedInputSection(state: SteamUiState, viewModel: ThermoViewModel)
     val pEnabled = !(state.isSaturatedEnabled && state.lastEdited == LastEdited.TEMPERATURE)
 
     val tDisplay = if (!tEnabled && state.computedTemperatureC != null) {
-        "%.2f".format(convertTempDisplay(state.computedTemperatureC!!, TempUnit.C, state.tempUnit))
-    } else {
-        state.temperature
-    }
-    val pDisplay = if (!pEnabled && state.computedPressureBar != null) {
-        "%.4f".format(state.computedPressureBar!! / state.pressureUnit.toBar)
-    } else {
-        state.pressure
-    }
+        "%.2f".format(viewModel.convertTemp(state.computedTemperatureC, TempUnit.C, state.tempUnit))
+    } else state.temperature
 
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            NumberField(
-                value = tDisplay,
-                onValueChange = { viewModel.setTemperature(it) },
-                label = "Temperature",
-                suffix = viewModel.tempUnitLabel(state.tempUnit),
-                enabled = tEnabled,
-                modifier = Modifier.weight(1f)
-            )
-            TempUnitSelector(
-                currentUnit = state.tempUnit,
-                onSelect = { viewModel.setTempUnit(it) }
-            )
+    val pDisplay = if (!pEnabled && state.computedPressureBar != null) {
+        "%.4f".format(state.computedPressureBar / state.pressureUnit.toBar)
+    } else state.pressure
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField(tDisplay, { viewModel.setTemperature(it) }, "Temperature", suffix = viewModel.tempUnitLabel(state.tempUnit), enabled = tEnabled, modifier = Modifier.weight(1f))
+            TempUnitSelector(state.tempUnit, { viewModel.setTempUnit(it) })
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Checkbox(
-                    checked = state.isSaturatedEnabled,
-                    onCheckedChange = { viewModel.setSaturatedEnabled(it) }
-                )
+                Checkbox(checked = state.isSaturatedEnabled, onCheckedChange = { viewModel.setSaturatedEnabled(it) })
                 Text("Sat", style = MaterialTheme.typography.labelSmall)
             }
         }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            NumberField(
-                value = pDisplay,
-                onValueChange = { viewModel.setPressure(it) },
-                label = "Pressure",
-                enabled = pEnabled,
-                modifier = Modifier.weight(1f)
-            )
-            UnitDropdown(
-                selected = pressureOptions.first { it.name.startsWith(state.pressureUnit.label) && it.name.endsWith(if (state.isGauge) "g" else "abs") },
-                units = pressureOptions,
-                onSelected = {
-                    viewModel.setPressureUnit(
-                        unit = when {
-                            it.name.startsWith("kPa") -> PressureUnit.KPA
-                            it.name.startsWith("psi") -> PressureUnit.PSI
-                            else -> PressureUnit.BAR
-                        },
-                        gauge = it.name.endsWith("g")
-                    )
-                },
-                label = "Unit",
-                modifier = Modifier.weight(0.8f)
-            )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField(pDisplay, { viewModel.setPressure(it) }, "Pressure", enabled = pEnabled, modifier = Modifier.weight(1f))
+            UnitDropdown(pressureOptions.first { it.name.startsWith(state.pressureUnit.label) && it.name.endsWith(if (state.isGauge) "g" else "abs") }, pressureOptions, { viewModel.setPressureUnit(if (it.name.startsWith("kPa")) PressureUnit.KPA else if (it.name.startsWith("psi")) PressureUnit.PSI else PressureUnit.BAR, it.name.endsWith("g")) }, "Unit", Modifier.weight(0.8f))
         }
-    }
-}
-
-private fun convertTempDisplay(value: Double, from: TempUnit, to: TempUnit): Double = when (from) {
-    TempUnit.C -> when (to) {
-        TempUnit.C -> value
-        TempUnit.F -> value * 9.0 / 5.0 + 32.0
-        TempUnit.K -> value + 273.15
-    }
-    TempUnit.F -> when (to) {
-        TempUnit.C -> (value - 32.0) * 5.0 / 9.0
-        TempUnit.F -> value
-        TempUnit.K -> (value - 32.0) * 5.0 / 9.0 + 273.15
-    }
-    TempUnit.K -> when (to) {
-        TempUnit.C -> value - 273.15
-        TempUnit.F -> (value - 273.15) * 9.0 / 5.0 + 32.0
-        TempUnit.K -> value
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TempUnitSelector(currentUnit: TempUnit, onSelect: (TempUnit) -> Unit) {
-    val activeBg = MaterialTheme.colorScheme.primary
-    val activeFg = MaterialTheme.colorScheme.onPrimary
-    val inactiveBg = MaterialTheme.colorScheme.surfaceVariant
-    val inactiveFg = MaterialTheme.colorScheme.onSurfaceVariant
-    val borderColor = MaterialTheme.colorScheme.outline
-    Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+    SingleChoiceSegmentedButtonRow {
         TempUnit.entries.forEachIndexed { index, unit ->
-            val label = when (unit) {
-                TempUnit.C -> "\u00b0C"
-                TempUnit.F -> "\u00b0F"
-                TempUnit.K -> "K"
-            }
-            val selected = currentUnit == unit
-            val bg = if (selected) activeBg else inactiveBg
-            val fg = if (selected) activeFg else inactiveFg
-            Box(
-                modifier = Modifier
-                    .clickable(onClick = { onSelect(unit) })
-                    .background(bg, SegmentedButtonDefaults.itemShape(index = index, count = TempUnit.entries.size))
-                    .border(BorderStroke(1.dp, borderColor), SegmentedButtonDefaults.itemShape(index = index, count = TempUnit.entries.size))
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    color = fg,
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
+            val label = when (unit) { TempUnit.C -> "\u00b0C"; TempUnit.F -> "\u00b0F"; TempUnit.K -> "K" }
+            SegmentedButton(
+                selected = currentUnit == unit,
+                onClick = { onSelect(unit) },
+                shape = SegmentedButtonDefaults.itemShape(index, TempUnit.entries.size)
+            ) { Text(label) }
         }
     }
-}
-
-private fun conditionBadgeColors(condition: SteamCondition): Pair<Color, Color> = when (condition) {
-    SteamCondition.SATURATED -> Pair(Color(0xFFB3D4FC), Color(0xFF004A99))
-    SteamCondition.SUPERHEATED -> Pair(Color(0xFFFFE0B2), Color(0xFFE65100))
-    SteamCondition.COMPRESSED_LIQUID -> Pair(Color(0xFFB2DFDB), Color(0xFF004D40))
-    SteamCondition.SUPERCRITICAL -> Pair(Color(0xFFE1BEE7), Color(0xFF4A148C))
 }
 
 @Composable
 private fun ConditionBadge(condition: SteamCondition) {
-    val (bg, fg) = conditionBadgeColors(condition)
-    Text(
-        text = condition.label.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Bold,
-        color = fg,
-        modifier = Modifier
-            .background(bg, RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    )
+    val (bg, fg) = when (condition) {
+        SteamCondition.SATURATED -> Color(0xFFB3D4FC) to Color(0xFF004A99)
+        SteamCondition.SUPERHEATED -> Color(0xFFFFE0B2) to Color(0xFFE65100)
+        SteamCondition.COMPRESSED_LIQUID -> Color(0xFFB2DFDB) to Color(0xFF004D40)
+        SteamCondition.SUPERCRITICAL -> Color(0xFFE1BEE7) to Color(0xFF4A148C)
+    }
+    Text(condition.label.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = fg, modifier = Modifier.background(bg, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
 }
 
 @Composable
-private fun SaturatedResultsSection(
-    point: SaturatedPoint?,
-    condition: SteamCondition,
-    precision: Int,
-    useScientificNotation: Boolean,
-    pressureUnit: PressureUnit,
-    isGauge: Boolean,
-    showQuality: Boolean,
-    qualityInput: String,
-    qualityResult: QualityResult?,
-    qualityError: String?,
-    enthalpyUnit: EnthalpyUnit,
-    qualityMode: QualityMode = QualityMode.ENTHALPY,
-    onQualityChange: (String) -> Unit,
-    onEnthalpyUnitChange: (EnthalpyUnit) -> Unit,
-    onQualityModeChange: (QualityMode) -> Unit = {},
-    onToggleGauge: () -> Unit
-) {
+private fun SaturatedResultsSection(state: SteamUiState, viewModel: ThermoViewModel) {
+    val point = state.saturatedResult
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Thermodynamics", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.width(8.dp))
-        ConditionBadge(condition)
+        Text("Steam Properties", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.width(8.dp)); state.condition?.let { ConditionBadge(it) }
     }
     Spacer(Modifier.height(8.dp))
-
-    val prec = precision.coerceIn(0, 6)
-    val fmt = { v: Double ->
-        if (useScientificNotation) "%.${prec}e".format(v)
-        else "%.${prec}f".format(v)
-    }
 
     if (point != null) {
-        val allRows = mutableListOf<PropEntry>()
-        allRows.addAll(listOf(
-            PropEntry("Specific Volume (Liquid)", "${fmt(point.vf)} m\u00b3/kg", imperial(point.vf * M3KG_TO_FT3LB, "ft\u00b3/lb")),
-            PropEntry("Specific Volume (Vapor)", "${fmt(point.vg)} m\u00b3/kg", imperial(point.vg * M3KG_TO_FT3LB, "ft\u00b3/lb")),
-            PropEntry("Specific Enthalpy (Liquid)", "${fmt(point.hf)} kJ/kg", imperial(point.hf * KJKG_TO_BTULB, "Btu/lb")),
-            PropEntry("Specific Enthalpy (Vapor)", "${fmt(point.hg)} kJ/kg", imperial(point.hg * KJKG_TO_BTULB, "Btu/lb")),
-            PropEntry("Specific Entropy (Liquid)", "${fmt(point.sf)} kJ/(kg\u00b7K)", imperial(point.sf * KJKGK_TO_BTULBR, "Btu/(lb\u00b7\u00b0R)")),
-            PropEntry("Specific Entropy (Vapor)", "${fmt(point.sg)} kJ/(kg\u00b7K)", imperial(point.sg * KJKGK_TO_BTULBR, "Btu/(lb\u00b7\u00b0R)"))
-        ))
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            allRows.chunked(2).forEach { row ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    row.forEach { entry ->
-                        SteamPropCard(
-                            label = entry.label,
-                            value = entry.value,
-                            imperial = entry.imperial,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-                    }
-                    if (row.size == 1) {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
+        val p = state.decimalPlaces; val s = state.useScientificNotation
+        val items = listOf(
+            PropEntry("Specific Volume (Liquid)", formatVal(point.vf, p, s) + " m\u00b3/kg", imperial(point.vf * M3KG_TO_FT3LB, "ft\u00b3/lb")),
+            PropEntry("Specific Volume (Vapor)", formatVal(point.vg, p, s) + " m\u00b3/kg", imperial(point.vg * M3KG_TO_FT3LB, "ft\u00b3/lb")),
+            PropEntry("Specific Enthalpy (Liquid)", formatVal(point.hf, p, s) + " kJ/kg", imperial(point.hf * KJKG_TO_BTULB, "Btu/lb")),
+            PropEntry("Specific Enthalpy (Vapor)", formatVal(point.hg, p, s) + " kJ/kg", imperial(point.hg * KJKG_TO_BTULB, "Btu/lb")),
+            PropEntry("Specific Entropy (Liquid)", formatVal(point.sf, p, s) + " kJ/(kg\u00b7K)", imperial(point.sf * KJKGK_TO_BTULBR, "Btu/(lb\u00b7\u00b0R)")),
+            PropEntry("Specific Entropy (Vapor)", formatVal(point.sg, p, s) + " kJ/(kg\u00b7K)", imperial(point.sg * KJKGK_TO_BTULBR, "Btu/(lb\u00b7\u00b0R)"))
+        )
+        ResultGrid(items)
     }
 
-    if (showQuality) {
-        Spacer(Modifier.height(16.dp))
-
+    if (state.isSaturatedEnabled) {
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Steam Quality", style = MaterialTheme.typography.titleLarge)
-            qualityResult?.let { qr ->
+            state.qualityResult?.let { qr ->
                 Spacer(Modifier.width(8.dp))
-                SteamPropCard(
-                    label = "Quality (x)",
-                    value = "%",
-                    modifier = Modifier
-                )
+                SteamPropCard("Quality (x)", formatVal(qr.quality, state.decimalPlaces, state.useScientificNotation) + "%", Modifier)
             }
         }
         Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            val activeBg = MaterialTheme.colorScheme.primary
-            val activeFg = MaterialTheme.colorScheme.onPrimary
-            val inactiveBg = MaterialTheme.colorScheme.surfaceVariant
-            val inactiveFg = MaterialTheme.colorScheme.onSurfaceVariant
-            val borderColor = MaterialTheme.colorScheme.outline
-            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                QualityMode.entries.forEachIndexed { index, mode ->
-                    val selected = qualityMode == mode
-                    val bg = if (selected) activeBg else inactiveBg
-                    val fg = if (selected) activeFg else inactiveFg
-                    Box(
-                        modifier = Modifier
-                            .clickable(onClick = { onQualityModeChange(mode) })
-                            .background(bg, SegmentedButtonDefaults.itemShape(index, QualityMode.entries.size))
-                            .border(BorderStroke(1.dp, borderColor), SegmentedButtonDefaults.itemShape(index, QualityMode.entries.size))
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = when (mode) {
-                                QualityMode.ENTHALPY -> "By Enthalpy"
-                                QualityMode.FRACTION -> "By Fraction"
-                                QualityMode.ENTROPY -> "By Entropy"
-                            },
-                            color = fg,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
+        
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            QualityMode.entries.forEachIndexed { index, mode ->
+                SegmentedButton(
+                    selected = state.qualityMode == mode,
+                    onClick = { viewModel.setQualityMode(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index, QualityMode.entries.size)
+                ) { Text(when (mode) { QualityMode.ENTHALPY -> "By Enthalpy"; QualityMode.FRACTION -> "By Fraction"; QualityMode.ENTROPY -> "By Entropy" }) }
             }
         }
         Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (qualityMode == QualityMode.ENTHALPY) {
-                NumberField(
-                    value = qualityInput,
-                    onValueChange = onQualityChange,
-                    label = "Given Enthalpy (h)",
-                    modifier = Modifier.weight(1f)
-                )
-                UnitDropdown(
-                    selected = if (enthalpyUnit == EnthalpyUnit.KJ_KG) kJUnit else btuUnit,
-                    units = listOf(kJUnit, btuUnit),
-                    onSelected = {
-                        onEnthalpyUnitChange(
-                            if (it == kJUnit) EnthalpyUnit.KJ_KG else EnthalpyUnit.BTU_LB
-                        )
-                    },
-                    label = "Unit",
-                    modifier = Modifier.weight(1f)
-                )
-            } else if (qualityMode == QualityMode.FRACTION) {
-                NumberField(
-                    value = qualityInput,
-                    onValueChange = onQualityChange,
-                    label = "Quality (x)",
-                    suffix = "%",
-                    modifier = Modifier.weight(1f)
-                )
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            if (state.qualityMode == QualityMode.FRACTION) {
+                NumberField(state.qualityInput, { viewModel.setQualityInput(it) }, "Quality (x)", suffix = "%", modifier = Modifier.weight(1f))
             } else {
-                NumberField(
-                    value = qualityInput,
-                    onValueChange = onQualityChange,
-                    label = "Given Entropy (s)",
-                    modifier = Modifier.weight(1f)
-                )
-                UnitDropdown(
-                    selected = if (enthalpyUnit == EnthalpyUnit.KJ_KG) kJUnit else btuUnit,
-                    units = listOf(kJUnit, btuUnit),
-                    onSelected = {
-                        onEnthalpyUnitChange(
-                            if (it == kJUnit) EnthalpyUnit.KJ_KG else EnthalpyUnit.BTU_LB
-                        )
-                    },
-                    label = "Unit",
-                    modifier = Modifier.weight(1f)
-                )
+                val isH = state.qualityMode == QualityMode.ENTHALPY
+                NumberField(state.qualityInput, { viewModel.setQualityInput(it) }, if (isH) "Given Enthalpy (h)" else "Given Entropy (s)", modifier = Modifier.weight(1f))
+                UnitDropdown(if (state.enthalpyUnit == EnthalpyUnit.KJ_KG) kJUnit else btuUnit, listOf(kJUnit, btuUnit), { viewModel.setEnthalpyUnit(if (it == kJUnit) EnthalpyUnit.KJ_KG else EnthalpyUnit.BTU_LB) }, "Unit", Modifier.weight(1f))
             }
         }
-        if (qualityError != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = qualityError,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyLarge
-            )
-        }
-        qualityResult?.let { qr ->
-            if (qualityInput.isNotEmpty()) {
+        state.qualityError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge) }
+        state.qualityResult?.let { qr ->
+            if (state.qualityInput.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SteamPropCard(
-                        label = "Mixture Enthalpy",
-                        value = "${fmt(qr.h)} kJ/kg",
-                        imperial = imperial(qr.h * KJKG_TO_BTULB, "Btu/lb"),
-                        modifier = Modifier.weight(1f)
-                    )
-                    SteamPropCard(
-                        label = "Mixture Volume",
-                        value = "${fmt(qr.v)} m\u00b3/kg",
-                        imperial = imperial(qr.v * M3KG_TO_FT3LB, "ft\u00b3/lb"),
-                        modifier = Modifier.weight(1f)
-                    )
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    SteamPropCard("Mixture Enthalpy", formatVal(qr.h, state.decimalPlaces, state.useScientificNotation) + " kJ/kg", Modifier.weight(1f), imperial(qr.h * KJKG_TO_BTULB, "Btu/lb"))
+                    SteamPropCard("Mixture Volume", formatVal(qr.v, state.decimalPlaces, state.useScientificNotation) + " m\u00b3/kg", Modifier.weight(1f), imperial(qr.v * M3KG_TO_FT3LB, "ft\u00b3/lb"))
                 }
             }
         }
@@ -529,55 +415,17 @@ private fun SaturatedResultsSection(
 }
 
 @Composable
-private fun RegionResultsSection(
-    props: IAPWSIF97.SteamProperties?,
-    condition: SteamCondition,
-    precision: Int,
-    useScientificNotation: Boolean
-) {
+private fun RegionResultsSection(props: IAPWSIF97.SteamProperties?, condition: SteamCondition, p: Int, s: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Thermodynamics", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.width(8.dp))
-        ConditionBadge(condition)
+        Text("Steam Properties", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.width(8.dp)); ConditionBadge(condition)
     }
     Spacer(Modifier.height(8.dp))
-
     if (props != null) {
-        val prec = precision.coerceIn(0, 6)
-        val fmt = { v: Double ->
-            if (useScientificNotation) "%.${prec}e".format(v)
-            else "%.${prec}f".format(v)
-        }
-        val rows = listOf(
-            "Specific Volume" to "${fmt(props.v)} m\u00b3/kg" to imperial(props.v * M3KG_TO_FT3LB, "ft\u00b3/lb"),
-            "Specific Enthalpy" to "${fmt(props.h)} kJ/kg" to imperial(props.h * KJKG_TO_BTULB, "Btu/lb"),
-            "Specific Entropy" to "${fmt(props.s)} kJ/(kg\u00b7K)" to imperial(props.s * KJKGK_TO_BTULBR, "Btu/(lb\u00b7\u00b0R)")
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            rows.chunked(2).forEach { row ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    row.forEach { (labelValue, imp) ->
-                        SteamPropCard(
-                            label = labelValue.first,
-                            value = labelValue.second,
-                            imperial = imp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-                    }
-                    if (row.size == 1) {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
+        ResultGrid(listOf(
+            PropEntry("Specific Volume", formatVal(props.v, p, s) + " m\u00b3/kg", imperial(props.v * M3KG_TO_FT3LB, "ft\u00b3/lb")),
+            PropEntry("Specific Enthalpy", formatVal(props.h, p, s) + " kJ/kg", imperial(props.h * KJKG_TO_BTULB, "Btu/lb")),
+            PropEntry("Specific Entropy", formatVal(props.s, p, s) + " kJ/(kg\u00b7K)", imperial(props.s * KJKGK_TO_BTULBR, "Btu/(lb\u00b7\u00b0R)"))
+        ))
     }
 }
 
@@ -587,210 +435,57 @@ private data class PropEntry(val label: String, val value: String, val imperial:
 
 @Composable
 private fun PsychroInputSection(state: SteamUiState, viewModel: ThermoViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            SegmentedButton(
-                selected = state.psychroInputMode == PsychroInputMode.RH,
-                onClick = { viewModel.setPsychroInputMode(PsychroInputMode.RH) },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.primary,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) { Text("Use RH") }
-            SegmentedButton(
-                selected = state.psychroInputMode == PsychroInputMode.WBT,
-                onClick = { viewModel.setPsychroInputMode(PsychroInputMode.WBT) },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.primary,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) { Text("Use wet bulb") }
+    Text("Conditions", style = MaterialTheme.typography.titleMedium)
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        NumberField(state.psychroDbt, { viewModel.setPsychroDbt(it) }, "Dry Bulb Temp", modifier = Modifier.weight(1f))
+        TempUnitSelector(state.psychroTempUnit, { viewModel.setPsychroTempUnit(it) })
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        NumberField(state.psychroPAtm, { viewModel.setPsychroPAtm(it) }, "Atm. Pressure", modifier = Modifier.weight(1f))
+        val units = PsychroPressUnit.entries.map { ConversionUnit(it.label, it.label, 1.0) }
+        UnitDropdown(units.first { it.name == state.psychroPAtmUnit.label }, units, { viewModel.setPsychroPAtmUnit(PsychroPressUnit.valueOf(it.name.uppercase())) }, "Unit", Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(8.dp))
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        PsychroInputMode.entries.forEachIndexed { i, m ->
+            SegmentedButton(selected = state.psychroInputMode == m, onClick = { viewModel.setPsychroInputMode(m) }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(if (m == PsychroInputMode.RH) "Rel. Humidity" else "Wet Bulb Temp") }
         }
-
-        // DBT
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NumberField(
-                value = state.psychroDbt,
-                onValueChange = { viewModel.setPsychroDbt(it) },
-                label = "Dry Bulb Temp",
-                suffix = viewModel.tempUnitLabel(state.psychroTempUnit),
-                modifier = Modifier.weight(1f)
-            )
-            TempUnitSelector(
-                currentUnit = state.psychroTempUnit,
-                onSelect = { viewModel.setPsychroTempUnit(it) }
-            )
-        }
-
-        // RH or WBT
-        if (state.psychroInputMode == PsychroInputMode.RH) {
-            NumberField(
-                value = state.psychroRh,
-                onValueChange = { viewModel.setPsychroRh(it) },
-                label = "Relative Humidity",
-                suffix = "%",
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else {
-            NumberField(
-                value = state.psychroWbt,
-                onValueChange = { viewModel.setPsychroWbt(it) },
-                label = "Wet Bulb Temp",
-                suffix = viewModel.tempUnitLabel(state.psychroTempUnit),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        // Atmospheric pressure
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NumberField(
-                value = state.psychroPAtm,
-                onValueChange = { viewModel.setPsychroPAtm(it) },
-                label = "Atm Pressure",
-                modifier = Modifier.weight(1f)
-            )
-            UnitDropdown(
-                selected = ConversionUnit(state.psychroPAtmUnit.label, state.psychroPAtmUnit.label, 1.0),
-                units = PsychroPressUnit.entries.map { ConversionUnit(it.label, it.label, 1.0) },
-                onSelected = {
-                    val unit = PsychroPressUnit.entries.first { u -> u.label == it.name }
-                    viewModel.setPsychroPAtmUnit(unit)
-                },
-                label = "Unit",
-                modifier = Modifier.weight(0.8f)
-            )
-        }
-
-        if (state.psychroError != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = state.psychroError,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyLarge
-            )
+    }
+    Spacer(Modifier.height(8.dp))
+    if (state.psychroInputMode == PsychroInputMode.RH) {
+        NumberField(state.psychroRh, { viewModel.setPsychroRh(it) }, "Relative Humidity", suffix = "%", modifier = Modifier.fillMaxWidth())
+    } else {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            NumberField(state.psychroWbt, { viewModel.setPsychroWbt(it) }, "Wet Bulb Temp", modifier = Modifier.weight(1f))
+            TempUnitSelector(state.psychroTempUnit, { viewModel.setPsychroTempUnit(it) })
         }
     }
 }
 
 @Composable
 private fun PsychroResultsSection(state: SteamUiState) {
-    val result = state.psychroResult ?: return
-    Spacer(Modifier.height(16.dp))
-    Text("Psychrometric Properties", style = MaterialTheme.typography.titleLarge)
+    val res = state.psychroResult ?: return
+    val p = state.decimalPlaces; val s = state.useScientificNotation
+    Text("Moist Air Properties", style = MaterialTheme.typography.titleLarge)
     Spacer(Modifier.height(8.dp))
-
-    val prec = state.decimalPlaces.coerceIn(0, 6)
-    val fmt = { v: Double ->
-        if (state.useScientificNotation) "%.${prec}e".format(v)
-        else "%.${prec}f".format(v)
-    }
-
-    val rows = buildList {
-        add("Humidity Ratio (W)" to "${fmt(result.w)} kg/kg" to imperial(result.w * 7000.0, "gr/lb"))
-        add("Dew Point" to "${fmt(result.dpt_C)}\u00b0C" to imperial(result.dpt_C * 9.0 / 5.0 + 32.0, "\u00b0F"))
-        if (state.psychroInputMode != PsychroInputMode.WBT) {
-            add("Wet Bulb" to "${fmt(result.twb_C)}\u00b0C" to null)
-        }
-        add("Specific Volume (v)" to "${fmt(result.v)} m\u00b3/kg" to imperial(result.v * 16.0185, "ft\u00b3/lb"))
-        add("Specific Enthalpy (h)" to "${fmt(result.h)} kJ/kg" to imperial(result.h * 0.4299, "Btu/lb"))
-        add("Vapor Pressure (p_v)" to "${fmt(result.p_v_kPa)} kPa" to imperial(result.p_v_kPa * 0.145038, "psi"))
-        add("Degree of Saturation (\u03bc)" to "${fmt(result.mu)}" to null)
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        rows.chunked(2).forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                row.forEach { (labelValue, imp) ->
-                    SteamPropCard(
-                        label = labelValue.first,
-                        value = labelValue.second,
-                        imperial = imp,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        Text("Psychrometric Chart", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-
-        val pAtmPa = (state.psychroPAtm.toDoubleOrNull() ?: 101.325) * state.psychroPAtmUnit.toPa
-        PsychrometricChart(
-            result = result,
-            pAtmPa = pAtmPa,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-    }
+    ResultGrid(listOf(
+        PropEntry("Humidity Ratio (w)", formatVal(res.w, p, s) + " kg/kg"),
+        PropEntry("Rel. Humidity (RH)", formatVal(res.rh, p, s) + " %"),
+        PropEntry("Dew Point (Tdp)", formatVal(res.dpt_C, p, s) + " \u00b0C"),
+        PropEntry("Enthalpy (h)", formatVal(res.h, p, s) + " kJ/kg"),
+        PropEntry("Specific Volume (v)", formatVal(res.v, p, s) + " m\u00b3/kg")
+    ))
 }
 
 @Composable
-private fun SteamPropCard(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    imperial: String? = null,
-    onClick: (() -> Unit)? = null
-) {
-    val cardBlue = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.primaryContainer else Color(0xFFB3D4FC)
-    Card(
-        onClick = onClick ?: {},
-        enabled = onClick != null,
-        modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = cardBlue,
-            disabledContainerColor = cardBlue
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
-            )
+private fun SteamPropCard(label: String, value: String, modifier: Modifier = Modifier, imperial: String? = null, onClick: (() -> Unit)? = null) {
+    val bg = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.primaryContainer else Color(0xFFB3D4FC)
+    Card(onClick = onClick ?: {}, enabled = onClick != null, modifier = modifier, shape = RoundedCornerShape(8.dp), colors = CardDefaults.cardColors(containerColor = bg, disabledContainerColor = bg)) {
+        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
-            )
-            if (imperial != null) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = imperial,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-            }
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            imperial?.let { Spacer(Modifier.height(2.dp)); Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
         }
     }
 }

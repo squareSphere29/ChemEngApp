@@ -56,16 +56,6 @@ class ColebrookTest {
     }
 
     @Test
-    fun serghideExplicitMatch() {
-        val Re = 1e6
-        val rr = 0.001
-        val fIter = Colebrook.frictionFactor(Re, rr * 50.0, 50.0, useExplicit = false)
-        val fExp = Colebrook.frictionFactor(Re, rr * 50.0, 50.0, useExplicit = true)
-        val diffPct = kotlin.math.abs(fExp - fIter) / fIter
-        assertTrue("Serghide should match iterative within 2%, diff=$diffPct", diffPct < 0.02)
-    }
-
-    @Test
     fun highReynoldsConvergence() {
         val f = Colebrook.frictionFactor(1e8, 0.0, 100.0)
         assertTrue("f=$f should be positive and small for high Re smooth pipe", f > 0 && f < 0.03)

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.DeviceThermostat
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Science
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,17 +51,27 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.chemeng.app.navigation.AppNavHost
+import com.chemeng.app.navigation.ROUTE_CONVERTER
+import com.chemeng.app.navigation.ROUTE_FLOW
+import com.chemeng.app.navigation.ROUTE_STEAM
+import com.chemeng.app.navigation.ROUTE_TOOL
 import com.chemeng.app.navigation.ROUTE_FLOW_PIPE
 import com.chemeng.app.navigation.ROUTE_FLOW_PUMP
 import com.chemeng.app.navigation.ROUTE_FLOW_VALVES
+import com.chemeng.app.navigation.ROUTE_STEAM_SUB
+import com.chemeng.app.navigation.ROUTE_FLUID_EST
 import com.chemeng.app.navigation.ROUTE_PSYCHRO
-import com.chemeng.app.navigation.Screen
+import com.chemeng.app.navigation.ROUTE_HEX
 import com.chemeng.app.navigation.SubModeItem
+import com.chemeng.app.ui.flow.FlowSubMode
+import com.chemeng.app.ui.thermo.ThermoMode
+import com.chemeng.app.ui.tool.ToolSubMode
 import com.chemeng.app.data.settings.UserPreferences
 import com.chemeng.app.ui.components.SettingsDialog
 import com.chemeng.app.ui.theme.ChemEngTheme
@@ -85,6 +97,9 @@ fun ChemEngAppMain() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route
+    var flowSubMode by remember { mutableStateOf(FlowSubMode.PIPE) }
+    var thermoMode by remember { mutableStateOf(ThermoMode.STEAM) }
+    var toolSubMode by remember { mutableStateOf(ToolSubMode.HEAT_EXCHANGER) }
     val context = LocalContext.current
     val prefs = remember { UserPreferences(context) }
     val sciNotation by prefs.useScientificNotation.collectAsState(initial = false)
@@ -92,23 +107,29 @@ fun ChemEngAppMain() {
     var showSettings by remember { mutableStateOf(false) }
     var flowExpanded by remember { mutableStateOf(false) }
     var thermoExpanded by remember { mutableStateOf(false) }
+    var toolExpanded by remember { mutableStateOf(false) }
 
-    val isFlowRoute = currentRoute?.startsWith("flow") == true
-    val isThermoRoute = currentRoute?.startsWith("steam") == true
-
-    val currentScreen = Screen.tabs.find { screen ->
-        currentDestination?.hierarchy?.any { it.route?.startsWith(screen.route) == true } == true
+    val currentTab = when {
+        currentRoute == null -> ROUTE_CONVERTER
+        currentRoute.startsWith(ROUTE_FLOW) -> ROUTE_FLOW
+        currentRoute.startsWith(ROUTE_STEAM) -> ROUTE_STEAM
+        currentRoute.startsWith(ROUTE_TOOL) -> ROUTE_TOOL
+        else -> ROUTE_CONVERTER
     }
 
-    val subModeItems = when {
-        currentRoute?.startsWith("flow") == true -> listOf(
+    val subModeItems = when (currentTab) {
+        ROUTE_FLOW -> listOf(
             SubModeItem("Pipe Flow", { Icon(painterResource(R.drawable.ic_pipe), contentDescription = "Pipe Flow") }, ROUTE_FLOW_PIPE),
             SubModeItem("Pump Sizing", { Icon(painterResource(R.drawable.ic_water_pump), contentDescription = "Pump Sizing") }, ROUTE_FLOW_PUMP),
             SubModeItem("Valves", { Icon(painterResource(R.drawable.ic_valve), contentDescription = "Valves") }, ROUTE_FLOW_VALVES)
         )
-        currentRoute?.startsWith("steam") == true -> listOf(
-            SubModeItem("Steam", { Icon(Icons.Default.DeviceThermostat, contentDescription = "Steam") }, Screen.Thermo.route),
-            SubModeItem("Psychrometrics", { Icon(Icons.Default.Air, contentDescription = "Psychrometrics") }, ROUTE_PSYCHRO)
+        ROUTE_STEAM -> listOf(
+            SubModeItem("Steam", { Icon(Icons.Default.DeviceThermostat, contentDescription = "Steam") }, ROUTE_STEAM_SUB),
+            SubModeItem("Psychrometrics", { Icon(Icons.Default.Air, contentDescription = "Psychrometrics") }, ROUTE_PSYCHRO),
+            SubModeItem("Fluid Est.", { Icon(Icons.Default.Science, contentDescription = "Fluid Property Estimation") }, ROUTE_FLUID_EST)
+        )
+        ROUTE_TOOL -> listOf(
+            SubModeItem("Heat Exchanger", { Icon(painterResource(R.drawable.ic_heat_exchanger), contentDescription = "Heat Exchanger") }, ROUTE_HEX)
         )
         else -> emptyList()
     }
@@ -133,16 +154,10 @@ fun ChemEngAppMain() {
 
                     // Converter
                     NavigationDrawerItem(
-                        label = { Text(Screen.Converter.label) },
-                        selected = currentScreen == Screen.Converter,
+                        label = { Text("Converter") },
+                        selected = currentTab == ROUTE_CONVERTER,
                         onClick = {
-                            navController.navigate(Screen.Converter.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                            navController.navigateWithState(ROUTE_CONVERTER, currentRoute)
                             scope.launch { drawerState.close() }
                         },
                         modifier = Modifier.padding(horizontal = 12.dp)
@@ -154,16 +169,16 @@ fun ChemEngAppMain() {
                             .fillMaxWidth()
                             .clickable {
                                 flowExpanded = !flowExpanded
-                                if (flowExpanded) thermoExpanded = false
+                                if (flowExpanded) { thermoExpanded = false; toolExpanded = false }
                             }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            Screen.Flow.label,
+                            "Flow",
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (isFlowRoute) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isFlowRoute) MaterialTheme.colorScheme.primary
+                            fontWeight = if (currentTab == ROUTE_FLOW) FontWeight.Bold else FontWeight.Normal,
+                            color = if (currentTab == ROUTE_FLOW) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f).padding(start = 16.dp)
                         )
@@ -186,17 +201,20 @@ fun ChemEngAppMain() {
                                 Pair("Pump Sizing", ROUTE_FLOW_PUMP),
                                 Pair("Valves", ROUTE_FLOW_VALVES)
                             ).forEach { (label, route) ->
-                                val subSelected = currentRoute == route
+                                val mode = when (route) {
+                                    ROUTE_FLOW_PIPE -> FlowSubMode.PIPE
+                                    ROUTE_FLOW_PUMP -> FlowSubMode.PUMP
+                                    ROUTE_FLOW_VALVES -> FlowSubMode.VALVES
+                                    else -> null
+                                }
+                                val subSelected = currentTab == ROUTE_FLOW && mode != null && flowSubMode == mode
                                 NavigationDrawerItem(
                                     label = { Text(label) },
                                     selected = subSelected,
                                     onClick = {
-                                        navController.navigate(route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
+                                        mode?.let { flowSubMode = it }
+                                        if (currentTab != ROUTE_FLOW) {
+                                            navController.navigateWithState(route, currentRoute)
                                         }
                                         scope.launch { drawerState.close() }
                                     },
@@ -212,16 +230,16 @@ fun ChemEngAppMain() {
                             .fillMaxWidth()
                             .clickable {
                                 thermoExpanded = !thermoExpanded
-                                if (thermoExpanded) flowExpanded = false
+                                if (thermoExpanded) { flowExpanded = false; toolExpanded = false }
                             }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            Screen.Thermo.label,
+                            "Thermo",
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (isThermoRoute) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isThermoRoute) MaterialTheme.colorScheme.primary
+                            fontWeight = if (currentTab == ROUTE_STEAM) FontWeight.Bold else FontWeight.Normal,
+                            color = if (currentTab == ROUTE_STEAM) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f).padding(start = 16.dp)
                         )
@@ -240,20 +258,80 @@ fun ChemEngAppMain() {
                     ) {
                         Column {
                             listOf(
-                                Pair("Steam", Screen.Thermo.route),
-                                Pair("Psychrometrics", ROUTE_PSYCHRO)
+                                Pair("Steam", ROUTE_STEAM_SUB),
+                                Pair("Psychrometrics", ROUTE_PSYCHRO),
+                                Pair("Fluid Prop. Est.", ROUTE_FLUID_EST)
                             ).forEach { (label, route) ->
-                                val subSelected = currentRoute == route
+                                val mode = when (route) {
+                                    ROUTE_STEAM_SUB -> ThermoMode.STEAM
+                                    ROUTE_PSYCHRO -> ThermoMode.PSYCHRO
+                                    ROUTE_FLUID_EST -> ThermoMode.FLUID_EST
+                                    else -> null
+                                }
+                                val subSelected = currentTab == ROUTE_STEAM && mode != null && thermoMode == mode
                                 NavigationDrawerItem(
                                     label = { Text(label) },
                                     selected = subSelected,
                                     onClick = {
-                                        navController.navigate(route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
+                                        mode?.let { thermoMode = it }
+                                        if (currentTab != ROUTE_STEAM) {
+                                            navController.navigateWithState(route, currentRoute)
+                                        }
+                                        scope.launch { drawerState.close() }
+                                    },
+                                    modifier = Modifier.padding(start = 40.dp, end = 12.dp)
+                                )
+                            }
+                        }
+                    }
+                    // Tool
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                toolExpanded = !toolExpanded
+                                if (toolExpanded) { flowExpanded = false; thermoExpanded = false }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Tool",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (currentTab == ROUTE_TOOL) FontWeight.Bold else FontWeight.Normal,
+                            color = if (currentTab == ROUTE_TOOL) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f).padding(start = 16.dp)
+                        )
+                        Icon(
+                            imageVector = if (toolExpanded) Icons.Default.KeyboardArrowDown
+                                          else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = if (toolExpanded) "Collapse" else "Expand",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = toolExpanded,
+                        enter = expandVertically(),
+                        exit = shrinkVertically()
+                    ) {
+                        Column {
+                            listOf(
+                                Pair("Heat Exchanger", ROUTE_HEX)
+                            ).forEach { (label, route) ->
+                                val mode = when (route) {
+                                    ROUTE_HEX -> ToolSubMode.HEAT_EXCHANGER
+                                    else -> null
+                                }
+                                val subSelected = currentTab == ROUTE_TOOL && mode != null && toolSubMode == mode
+                                NavigationDrawerItem(
+                                    label = { Text(label) },
+                                    selected = subSelected,
+                                    onClick = {
+                                        mode?.let { toolSubMode = it }
+                                        if (currentTab != ROUTE_TOOL) {
+                                            navController.navigateWithState(route, currentRoute)
                                         }
                                         scope.launch { drawerState.close() }
                                     },
@@ -285,25 +363,50 @@ fun ChemEngAppMain() {
                         tonalElevation = 0.dp
                     ) {
                         subModeItems.forEach { item ->
-                            val selected = currentRoute == item.route
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    navController.navigate(item.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
+                            val selected = when (currentTab) {
+                                ROUTE_FLOW -> when (item.route) {
+                                    ROUTE_FLOW_PIPE -> flowSubMode == FlowSubMode.PIPE
+                                    ROUTE_FLOW_PUMP -> flowSubMode == FlowSubMode.PUMP
+                                    ROUTE_FLOW_VALVES -> flowSubMode == FlowSubMode.VALVES
+                                    else -> false
+                                }
+                                ROUTE_STEAM -> when (item.route) {
+                                    ROUTE_STEAM_SUB -> thermoMode == ThermoMode.STEAM
+                                    ROUTE_PSYCHRO -> thermoMode == ThermoMode.PSYCHRO
+                                    ROUTE_FLUID_EST -> thermoMode == ThermoMode.FLUID_EST
+                                    else -> false
+                                }
+                                ROUTE_TOOL -> when (item.route) {
+                                    ROUTE_HEX -> toolSubMode == ToolSubMode.HEAT_EXCHANGER
+                                    else -> false
+                                }
+                                else -> false
+                            }
+                            NavigationItem(
+                                label = item.label,
                                 icon = item.icon,
-                                label = { Text(item.label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.primaryContainer else Color(0xFFB3D4FC)
-                                )
+                                route = item.route,
+                                selected = selected,
+                                    onClick = { route ->
+                                        when (currentTab) {
+                                            ROUTE_FLOW -> when (route) {
+                                                ROUTE_FLOW_PIPE -> flowSubMode = FlowSubMode.PIPE
+                                                ROUTE_FLOW_PUMP -> flowSubMode = FlowSubMode.PUMP
+                                                ROUTE_FLOW_VALVES -> flowSubMode = FlowSubMode.VALVES
+                                                else -> {}
+                                            }
+                                            ROUTE_STEAM -> when (route) {
+                                                ROUTE_STEAM_SUB -> thermoMode = ThermoMode.STEAM
+                                                ROUTE_PSYCHRO -> thermoMode = ThermoMode.PSYCHRO
+                                                ROUTE_FLUID_EST -> thermoMode = ThermoMode.FLUID_EST
+                                                else -> {}
+                                            }
+                                            ROUTE_TOOL -> when (route) {
+                                                ROUTE_HEX -> toolSubMode = ToolSubMode.HEAT_EXCHANGER
+                                                else -> {}
+                                            }
+                                        }
+                                    }
                             )
                         }
                     }
@@ -313,6 +416,9 @@ fun ChemEngAppMain() {
             AppNavHost(
                 navController = navController,
                 onDrawerOpen = { scope.launch { drawerState.open() } },
+                flowSubMode = flowSubMode,
+                thermoMode = thermoMode,
+                toolSubMode = toolSubMode,
                 modifier = Modifier.padding(
                     top = innerPadding.calculateTopPadding(),
                     bottom = innerPadding.calculateBottomPadding()
@@ -330,4 +436,43 @@ fun ChemEngAppMain() {
             )
         }
     }
+}
+
+private fun NavController.navigateWithState(route: String, currentRoute: String?) {
+    val sameTab = when {
+        currentRoute?.startsWith("flow") == true && route.startsWith("flow") -> true
+        currentRoute?.startsWith("steam") == true && route.startsWith("steam") -> true
+        currentRoute?.startsWith("tool") == true && route.startsWith("tool") -> true
+        else -> false
+    }
+    navigate(route) {
+        if (!sameTab) {
+            popUpTo(graph.findStartDestination().id) {
+                saveState = true
+            }
+        }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+private fun RowScope.NavigationItem(
+    label: String,
+    icon: @Composable () -> Unit,
+    route: String,
+    selected: Boolean,
+    onClick: (String) -> Unit
+) {
+    NavigationBarItem(
+        selected = selected,
+        onClick = { onClick(route) },
+        icon = icon,
+        label = { Text(label) },
+        colors = NavigationBarItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.primary,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.primaryContainer else Color(0xFFB3D4FC)
+        )
+    )
 }

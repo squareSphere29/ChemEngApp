@@ -14,7 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -92,7 +92,7 @@ fun ConverterScreen(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             val category = state.categories.getOrNull(state.selectedCategoryIndex)
             if (category != null && state.fromUnit != null && state.toUnit != null) {
@@ -123,7 +123,7 @@ fun ConverterScreen(
                 ) {
                     IconButton(onClick = { viewModel.swapUnits() }) {
                         Icon(
-                            imageVector = Icons.Default.SwapHoriz,
+                            imageVector = Icons.Default.SwapVert,
                             contentDescription = "Swap units",
                             modifier = Modifier.size(32.dp),
                             tint = MaterialTheme.colorScheme.primary

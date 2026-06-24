@@ -1,13 +1,16 @@
 package com.chemeng.app.ui.components
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.KeyboardType
 
 @Composable
@@ -20,7 +23,8 @@ fun NumberField(
     readOnly: Boolean = false,
     enabled: Boolean = true,
     isError: Boolean = false,
-    supportingText: String? = null
+    supportingText: String? = null,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors()
 ) {
     OutlinedTextField(
         value = value,
@@ -33,7 +37,7 @@ fun NumberField(
         suffix = if (suffix.isNotEmpty()) {
             { Text(suffix, style = MaterialTheme.typography.bodyMedium) }
         } else null,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().height(72.dp),
         singleLine = true,
         readOnly = readOnly,
         enabled = enabled,
@@ -42,6 +46,6 @@ fun NumberField(
             { Text(supportingText) }
         } else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        colors = OutlinedTextFieldDefaults.colors()
+        colors = colors
     )
 }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <!-- shell body -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M160,360h640v240H160zM200,400v160h560V400z" />
+    <!-- left head -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M120,360h40v240H120z" />
+    <!-- right head -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M800,360h40v240H800z" />
+    <!-- tube bundle (3 horizontal lines) -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M160,420h640v8H160zM160,480h640v8H160zM160,540h640v8H160z" />
+    <!-- top inlet nozzle -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M440,320h80v40H440z" />
+    <!-- bottom outlet nozzle -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M440,600h80v40H440z" />
+</vector>

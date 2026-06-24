@@ -1,33 +1,24 @@
 package com.chemeng.app.navigation
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CompareArrows
-import androidx.compose.material.icons.filled.DeviceThermostat
-import androidx.compose.material.icons.filled.Waves
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.vector.ImageVector
 
+const val ROUTE_CONVERTER = "converter"
+const val ROUTE_FLOW = "flow"
+const val ROUTE_STEAM = "steam"
+const val ROUTE_TOOL = "tool"
+const val ROUTE_FLOW_PATTERN = "flow/{subMode}"
+const val ROUTE_STEAM_PATTERN = "steam/{subMode}"
+const val ROUTE_TOOL_PATTERN = "tool/{subMode}"
 const val ROUTE_FLOW_PIPE = "flow/pipe"
 const val ROUTE_FLOW_PUMP = "flow/pump"
 const val ROUTE_FLOW_VALVES = "flow/valves"
+const val ROUTE_STEAM_SUB = "steam/steam"
 const val ROUTE_PSYCHRO = "steam/psychro"
+const val ROUTE_FLUID_EST = "steam/fluid_est"
+const val ROUTE_HEX = "tool/hex"
 
 data class SubModeItem(
     val label: String,
     val icon: @Composable () -> Unit,
     val route: String
 )
-
-sealed class Screen(
-    val route: String,
-    val label: String,
-    val icon: ImageVector
-) {
-    data object Converter : Screen("converter", "Converter", Icons.AutoMirrored.Filled.CompareArrows)
-    data object Flow : Screen("flow", "Flow", Icons.Default.Waves)
-    data object Thermo : Screen("steam", "Thermo", Icons.Default.DeviceThermostat)
-
-    companion object {
-        val tabs = listOf(Converter, Flow, Thermo)
-    }
-}
