@@ -185,7 +185,7 @@ fun ChemEngAppMain() {
                         Icon(
                             imageVector = if (flowExpanded) Icons.Default.KeyboardArrowDown
                                           else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = if (flowExpanded) "Collapse" else "Expand",
+                            contentDescription = if (flowExpanded) "Collapse Flow section" else "Expand Flow section",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -246,7 +246,7 @@ fun ChemEngAppMain() {
                         Icon(
                             imageVector = if (thermoExpanded) Icons.Default.KeyboardArrowDown
                                           else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = if (thermoExpanded) "Collapse" else "Expand",
+                            contentDescription = if (thermoExpanded) "Collapse Thermo section" else "Expand Thermo section",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -306,7 +306,7 @@ fun ChemEngAppMain() {
                         Icon(
                             imageVector = if (toolExpanded) Icons.Default.KeyboardArrowDown
                                           else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = if (toolExpanded) "Collapse" else "Expand",
+                            contentDescription = if (toolExpanded) "Collapse Tool section" else "Expand Tool section",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

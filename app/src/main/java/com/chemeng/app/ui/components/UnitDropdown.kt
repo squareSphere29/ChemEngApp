@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,7 +53,7 @@ fun UnitDropdown(
                 value = if (showSymbol) "${selected.name} (${selected.symbol})" else selected.name,
                 onValueChange = {},
                 label = { Text(label) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(64.dp),
                 readOnly = true,
                 enabled = false,
                 colors = OutlinedTextFieldDefaults.colors(

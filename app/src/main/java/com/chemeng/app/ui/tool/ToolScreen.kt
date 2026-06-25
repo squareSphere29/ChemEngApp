@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,8 @@ fun ToolScreen(
         focusedTextColor = Color.Black,
         unfocusedLabelColor = Color.Black,
         focusedLabelColor = Color.Black,
+        unfocusedSuffixColor = Color.Black,
+        focusedSuffixColor = Color.Black,
         cursorColor = Color.Black
     )
 
@@ -306,7 +309,7 @@ private fun StreamColumn(
             NumberField(
                 value = data.cp,
                 onValueChange = { onFieldChange("cp", it) },
-                label = "Specific Heat (cp)",
+                label = "Specific Heat (Cp)",
                 suffix = if (useImperial) "Btu/(lb\u00B7\u00B0F)" else "kJ/(kg\u00B7K)",
                 colors = colors
             )
@@ -375,4 +378,15 @@ private fun ResultGrid(items: List<ResultEntry>) {
             }
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ResultGridPreview() {
+    ResultGrid(listOf(
+        ResultEntry("Heat Duty (Q)", "100 kW"),
+        ResultEntry("LMTD", "45.2 \u00B0C"),
+        ResultEntry("F Correction", "0.95"),
+        ResultEntry("Area (A)", "12.5 m\u00B2")
+    ))
 }

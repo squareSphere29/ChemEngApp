@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -155,4 +156,16 @@ private fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val clip = ClipData.newPlainText("ChemEng Result", text)
     clipboard.setPrimaryClip(clip)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ResultCardPreview() {
+    ResultCard(label = "Pressure Drop", value = "1.234", unit = "bar")
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun FlowResultCardPreview() {
+    FlowResultCard(label = "Reynolds Number", value = "12,500", flowRegime = "Turbulent")
 }

@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.KeyboardType
 
@@ -37,7 +38,7 @@ fun NumberField(
         suffix = if (suffix.isNotEmpty()) {
             { Text(suffix, style = MaterialTheme.typography.bodyMedium) }
         } else null,
-        modifier = modifier.fillMaxWidth().height(72.dp),
+        modifier = modifier.fillMaxWidth().height(64.dp),
         singleLine = true,
         readOnly = readOnly,
         enabled = enabled,
@@ -48,4 +49,10 @@ fun NumberField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         colors = colors
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun NumberFieldPreview() {
+    NumberField(value = "42.0", onValueChange = {}, label = "Test Value", suffix = "m/s")
 }

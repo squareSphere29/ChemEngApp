@@ -64,7 +64,6 @@ data class SuperheatedState(
 )
 
 data class SteamUiState(
-    val thermoMode: ThermoMode = ThermoMode.STEAM,
     val isSaturatedEnabled: Boolean = false,
     val lastEdited: LastEdited? = null,
     val tempUnit: TempUnit = TempUnit.C,
@@ -283,15 +282,6 @@ class ThermoViewModel(application: Application) : AndroidViewModel(application) 
     fun setEnthalpyUnit(unit: EnthalpyUnit) {
         _state.value = _state.value.copy(enthalpyUnit = unit)
         if (_state.value.qualityInput.isNotEmpty() && _state.value.saturatedResult != null) calcQuality()
-    }
-
-    fun setThermoMode(mode: ThermoMode) {
-        if (_state.value.thermoMode == mode) return
-        _state.value = _state.value.copy(
-            thermoMode = mode, error = null, psychroError = null, psychroResult = null,
-            saturatedResult = null, regionResult = null, condition = null,
-            qualityResult = null, fluidEstResult = null, fluidEstError = null
-        )
     }
 
     fun setPsychroDbt(value: String) {

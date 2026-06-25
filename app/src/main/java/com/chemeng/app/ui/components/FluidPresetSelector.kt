@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
@@ -48,7 +49,7 @@ fun FluidPresetSelector(
                 value = selected.name,
                 onValueChange = {},
                 label = { Text("Fluid") },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(64.dp),
                 readOnly = true,
                 enabled = false,
                 colors = OutlinedTextFieldDefaults.colors(

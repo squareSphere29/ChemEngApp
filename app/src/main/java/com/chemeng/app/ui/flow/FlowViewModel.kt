@@ -27,7 +27,6 @@ enum class PumpMedium { PUMP, COMPRESSOR }
 enum class FlowMedium { LIQUID, GAS, TWO_PHASE }
 enum class ValveMode { CV, RESTRICTION }
 enum class RestrictionType { ORIFICE, NOZZLE, VENTURI }
-enum class TapType { CORNER, FLANGE, D_D2 }
 enum class RestrictionSolveFor { FLOW }
 
 data class FittingEntry(
@@ -183,7 +182,6 @@ data class PumpUiState(
     val restrictionOrificeId: String = "",
     val restrictionDeltaP: String = "",
     val restrictionSolveFor: RestrictionSolveFor = RestrictionSolveFor.FLOW,
-    val tapType: TapType = TapType.CORNER,
     val restrictionDensity: String = "",
     val restrictionDensityUnit: ConversionUnit = ConversionUnit("kg/m\u00b3", "kg/m\u00b3", 1.0, isSi = true),
     val restrictionPressUnit: ConversionUnit = PumpUnits.basePress,
@@ -312,7 +310,6 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
     fun setRestrictionPipeId(v: String) { _pumpState.value = _pumpState.value.copy(restrictionPipeId = v); calcRestriction() }
     fun setRestrictionOrificeId(v: String) { _pumpState.value = _pumpState.value.copy(restrictionOrificeId = v); calcRestriction() }
     fun setRestrictionDeltaP(v: String) { _pumpState.value = _pumpState.value.copy(restrictionDeltaP = v); calcRestriction() }
-    fun setTapType(t: TapType) { _pumpState.value = _pumpState.value.copy(tapType = t); calcRestriction() }
 
     // --- Pipe setters ---
 
@@ -552,7 +549,7 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
             val p1Bar = s.gasInletPressure.toDoubleOrNull()
             if (p1Bar == null || p1Bar <= 0) { _state.value = s.copy(reynoldsNumber = formatSci(Re), frictionFactor = if (f > 0) "%.6f".format(f) else "", pressureDrop = "", flowRegime = regime, gasChokedFlag = "", gasMachExit = "", gasExpansionY = "", gasMassResult = ""); return }
             val p1Pa = p1Bar * 1e5; val gamma = getGasGamma(s); val z = getGasZ(s); val A = PI * Dm * Dm / 4.0; val massFlow = rho * v * A; val R = getGasRSpecific(s) ?: return
-            val tK = if (s.gasTempOverride.isNotEmpty()) s.gasTempOverride.toDoubleOrNull()!! + 273.15 else (s.presets.find { it.name == s.selectedPresetName }?.temperatureC ?: 20.0) + 273.15
+            val tK = if (s.gasTempOverride.isNotEmpty()) (s.gasTempOverride.toDoubleOrNull() ?: 20.0) + 273.15 else (s.presets.find { it.name == s.selectedPresetName }?.temperatureC ?: 20.0) + 273.15
             val p2Ent = s.gasOutletPressure.toDoubleOrNull(); var p2Pa = 0.0; var dPBar = 0.0; var choked = ""; var mach = ""; var expY = ""
             if (p2Ent != null && p2Ent < p1Bar) { p2Pa = p2Ent * 1e5; dPBar = p1Bar - p2Ent } else {
                 val rhs = f * length * z * R * tK * (massFlow / A).pow(2) / Dm; val p2Sq = p1Pa * p1Pa - rhs
