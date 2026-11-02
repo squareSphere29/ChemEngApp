@@ -29,11 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chemeng.app.data.conversion.ConversionUnit
 import com.chemeng.app.data.thermo.IAPWSIF97
-import com.chemeng.app.data.thermo.PsychroResult
-import com.chemeng.app.data.thermo.Psychrometrics
-import com.chemeng.app.data.thermo.SaturatedPoint
 import com.chemeng.app.data.thermo.FluidEstimator
 import com.chemeng.app.data.thermo.VpMethod
+import com.chemeng.app.navigation.LocalThermoMode
 import com.chemeng.app.ui.components.NumberField
 import com.chemeng.app.ui.components.UnitDropdown
 
@@ -51,11 +49,10 @@ private const val M3KG_TO_FT3LB = 16.018463
 private const val KJKG_TO_BTULB = 0.429923
 private const val KJKGK_TO_BTULBR = 0.238846
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThermoScreen(
     onDrawerOpen: () -> Unit = {},
-    initialMode: ThermoMode = ThermoMode.STEAM,
+    initialMode: ThermoMode = LocalThermoMode.current,
     viewModel: ThermoViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -157,36 +154,65 @@ private fun FluidEstInputSection(state: SteamUiState, viewModel: ThermoViewModel
     val density = LocalDensity.current
 
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f).onSizeChanged { catWidth = it.width }) {
-            OutlinedTextField(
-                value = state.fluidEstCategory, onValueChange = {}, readOnly = true, label = { Text("Category") },
-                modifier = Modifier.fillMaxWidth().clickable { catExpanded = true }, enabled = false,
-                colors = OutlinedTextFieldDefaults.colors(disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                    disabledBorderColor = MaterialTheme.colorScheme.outline, disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    disabledContainerColor = MaterialTheme.colorScheme.surface)
-            )
-            DropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false },
-                modifier = Modifier.width(with(density) { catWidth.toDp() })) {
+        Column(Modifier.weight(1f)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { catWidth = it.width }
+                    .clickable { catExpanded = true }
+            ) {
+                OutlinedTextField(
+                    value = state.fluidEstCategory, onValueChange = {}, readOnly = true, label = { Text("Category") },
+                    modifier = Modifier.fillMaxWidth().height(64.dp), enabled = false,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                        disabledBorderColor = MaterialTheme.colorScheme.outline,
+                        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        disabledContainerColor = MaterialTheme.colorScheme.surface
+                    )
+                )
+            }
+            DropdownMenu(
+                expanded = catExpanded,
+                onDismissRequest = { catExpanded = false },
+                modifier = Modifier.width(with(density) { catWidth.toDp() })
+            ) {
                 categoryOptions.forEach { cat ->
                     DropdownMenuItem(text = { Text(cat) }, onClick = { viewModel.setFluidEstCategory(cat); catExpanded = false })
                 }
             }
         }
         val fluidEnabled = !state.fluidEstIsCustom
-        val fluidDisplayValue = when { state.fluidEstIsCustom -> "Custom..."; state.fluidEstSelectedFluid != null -> state.fluidEstSelectedFluid!!.name; else -> "Select..." }
-        Box(Modifier.weight(1f).onSizeChanged { fluWidth = it.width }) {
-            OutlinedTextField(
-                value = fluidDisplayValue, onValueChange = {}, readOnly = true, label = { Text("Fluid") },
-                modifier = Modifier.fillMaxWidth().then(if (fluidEnabled) Modifier.clickable { fluExpanded = true } else Modifier),
-                enabled = false,
-                colors = OutlinedTextFieldDefaults.colors(
-                    disabledTextColor = if (state.fluidEstIsCustom) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    disabledBorderColor = MaterialTheme.colorScheme.outline, disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    disabledContainerColor = MaterialTheme.colorScheme.surface)
-            )
+        val fluidDisplayValue = when {
+            state.fluidEstIsCustom -> "Custom..."
+            state.fluidEstSelectedFluid != null -> state.fluidEstSelectedFluid.name
+            else -> "Select..."
+        }
+        Column(Modifier.weight(1f)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { fluWidth = it.width }
+                    .then(if (fluidEnabled) Modifier.clickable { fluExpanded = true } else Modifier)
+            ) {
+                OutlinedTextField(
+                    value = fluidDisplayValue, onValueChange = {}, readOnly = true, label = { Text("Fluid") },
+                    modifier = Modifier.fillMaxWidth().height(64.dp),
+                    enabled = false,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        disabledTextColor = if (state.fluidEstIsCustom) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        disabledBorderColor = MaterialTheme.colorScheme.outline,
+                        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        disabledContainerColor = MaterialTheme.colorScheme.surface
+                    )
+                )
+            }
             if (fluidEnabled) {
-                DropdownMenu(expanded = fluExpanded, onDismissRequest = { fluExpanded = false },
-                    modifier = Modifier.width(with(density) { fluWidth.toDp() })) {
+                DropdownMenu(
+                    expanded = fluExpanded,
+                    onDismissRequest = { fluExpanded = false },
+                    modifier = Modifier.width(with(density) { fluWidth.toDp() })
+                ) {
                     if (state.fluidEstCategory == "Custom") {
                         DropdownMenuItem(text = { Text("New Custom...") }, onClick = { viewModel.setFluidEstCustom(true); fluExpanded = false })
                         if (state.customFluids.isNotEmpty()) {
@@ -264,14 +290,15 @@ private fun FluidEstInputSection(state: SteamUiState, viewModel: ThermoViewModel
     }
 
     Spacer(Modifier.height(8.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Vapor Pressure Method:", style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.width(8.dp))
-        VpMethod.entries.forEach { m ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { viewModel.setFluidEstVpMethod(m) }.padding(end = 12.dp)) {
-                RadioButton(selected = state.fluidEstVpMethod == m, onClick = null)
-                Text(m.name.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium)
-            }
+    Text("Vapor Pressure Method:", style = MaterialTheme.typography.bodyMedium)
+    Spacer(Modifier.height(4.dp))
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        VpMethod.entries.forEachIndexed { i, m ->
+            SegmentedButton(
+                selected = state.fluidEstVpMethod == m,
+                onClick = { viewModel.setFluidEstVpMethod(m) },
+                shape = SegmentedButtonDefaults.itemShape(i, VpMethod.entries.size)
+            ) { Text(m.name.lowercase().replaceFirstChar { it.uppercase() }) }
         }
     }
 }
@@ -325,7 +352,6 @@ private fun UnifiedInputSection(state: SteamUiState, viewModel: ThermoViewModel)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TempUnitSelector(currentUnit: TempUnit, onSelect: (TempUnit) -> Unit) {
     SingleChoiceSegmentedButtonRow {
@@ -477,6 +503,10 @@ private fun PsychroResultsSection(state: SteamUiState) {
         PropEntry("Enthalpy (h)", formatVal(res.h, p, s) + " kJ/kg"),
         PropEntry("Specific Volume (v)", formatVal(res.v, p, s) + " m\u00b3/kg")
     ))
+    val pAtmVal = state.psychroPAtm.toDoubleOrNull() ?: 101.325
+    val pAtmPa = pAtmVal * state.psychroPAtmUnit.toPa
+    Spacer(Modifier.height(10.dp))
+    PsychrometricChart(res, pAtmPa, Modifier.fillMaxWidth().height(260.dp))
 }
 
 @Composable

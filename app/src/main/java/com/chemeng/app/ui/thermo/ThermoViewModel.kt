@@ -55,14 +55,6 @@ enum class PsychroPressUnit(val toPa: Double, val label: String) {
     ATM(101325.0, "atm")
 }
 
-data class SuperheatedState(
-    val temperatureC: Double,
-    val pressureBar: Double,
-    val v: Double,
-    val h: Double,
-    val s: Double
-)
-
 data class SteamUiState(
     val isSaturatedEnabled: Boolean = false,
     val lastEdited: LastEdited? = null,
@@ -268,10 +260,6 @@ class ThermoViewModel(application: Application) : AndroidViewModel(application) 
         val converted = s.pressure.toDoubleOrNull()?.let { "%.4f".format(it * factor) } ?: ""
         _state.value = s.copy(pressureUnit = unit, pressure = converted, isGauge = gauge)
         if (converted.isNotEmpty()) calculate()
-    }
-
-    fun toggleGauge() {
-        _state.value = _state.value.copy(isGauge = !_state.value.isGauge)
     }
 
     fun setQualityInput(value: String) {

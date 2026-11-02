@@ -8,6 +8,46 @@ object ValveFormulas {
         if (deltaPPsi <= 0) return 0.0
         return qGpm * sqrt(sg / deltaPPsi)
     }
+
+    fun deltaPfromK(k: Double, rho: Double, v: Double): Double {
+        return k * rho * v * v / 2.0
+    }
+
+    fun cvToK(cv: Double, dMm: Double): Double {
+        if (cv <= 0 || dMm <= 0) return 0.0
+        val dInch = dMm / 25.4
+        return 894.0 * dInch.pow(4) / (cv * cv)
+    }
+
+    fun kToCv(k: Double, dMm: Double): Double {
+        if (k <= 0 || dMm <= 0) return 0.0
+        val dInch = dMm / 25.4
+        return 29.9 * dInch * dInch / sqrt(k)
+    }
+
+    fun reynoldsNumber(rho: Double, v: Double, dM: Double, mu: Double): Double {
+        if (mu <= 0 || dM <= 0) return 0.0
+        return rho * v * dM / mu
+    }
+
+    fun flowRegime(re: Double): String {
+        return when {
+            re <= 0 -> ""
+            re < 2100 -> "LAMINAR"
+            re < 4000 -> "TRANSITIONAL"
+            else -> "TURBULENT"
+        }
+    }
+
+    fun gasWarning(deltaPBar: Double, p1Bar: Double): String? {
+        if (p1Bar <= 0) return null
+        val ratio = deltaPBar / p1Bar
+        return when {
+            ratio > 0.5 -> "Large \u0394P/P\u2081 = ${"%.2f".format(ratio)} \u2014 compressibility significant"
+            ratio > 0.1 -> "\u0394P/P\u2081 = ${"%.2f".format(ratio)} > 0.1 \u2014 density correction advised"
+            else -> null
+        }
+    }
 }
 
 object PumpFormulas {

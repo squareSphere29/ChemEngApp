@@ -1,5 +1,8 @@
 package com.chemeng.app.data.fluid
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class FluidPreset(
     val name: String,
     val density: Double,

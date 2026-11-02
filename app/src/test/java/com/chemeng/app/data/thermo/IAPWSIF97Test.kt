@@ -280,4 +280,60 @@ class IAPWSIF97Test {
             prevHf = sat.hf
         }
     }
+
+    // ── IAPWS-IF97 verification against Python iapws library ──
+
+    @Test
+    fun verify_region1_300K_3MPa_against_iapws() {
+        val p = IAPWSIF97.computeRegion1(300.0, 3.0)
+        assertNotNull(p)
+        assertEquals("v", 0.0010021517, p!!.v, 1e-8)
+        assertEquals("h", 115.331273, p.h, 0.001)
+        assertEquals("s", 0.392295, p.s, 1e-5)
+    }
+
+    @Test
+    fun verify_region1_500K_3MPa_against_iapws() {
+        val p = IAPWSIF97.computeRegion1(500.0, 3.0)
+        assertNotNull(p)
+        assertEquals("v", 0.0012024180, p!!.v, 1e-8)
+        assertEquals("h", 975.542239, p.h, 0.001)
+        assertEquals("s", 2.580419, p.s, 1e-5)
+    }
+
+    @Test
+    fun verify_region2_573K_0_1MPa_against_iapws() {
+        val p = IAPWSIF97.computeRegion2(573.15, 0.1)
+        assertNotNull(p)
+        assertEquals("v", 2.638868, p!!.v, 1e-5)
+        assertEquals("h", 3074.540, p.h, 0.005)
+        assertEquals("s", 8.217124, p.s, 1e-5)
+    }
+
+    @Test
+    fun verify_region2_700K_30MPa_against_iapws() {
+        val p = IAPWSIF97.computeRegion2(700.0, 30.0)
+        assertNotNull(p)
+        assertEquals("v", 0.005429466, p!!.v, 1e-8)
+        assertEquals("h", 2631.495, p.h, 0.005)
+        assertEquals("s", 5.175403, p.s, 1e-5)
+    }
+
+    @Test
+    fun verify_saturationPressure_100C_against_iapws() {
+        val psat = IAPWSIF97.saturationPressure(373.15)
+        assertEquals(0.101418, psat, 1e-5)
+    }
+
+    @Test
+    fun verify_saturationPressure_triplePoint_against_iapws() {
+        val psat = IAPWSIF97.saturationPressure(273.16)
+        assertEquals(0.00061166, psat, 1e-7)
+    }
+
+    @Test
+    fun verify_saturationTemperature_1atm_against_iapws() {
+        val tsat = IAPWSIF97.saturationTemperature(0.101325)
+        assertEquals(373.124, tsat, 0.005)
+    }
 }

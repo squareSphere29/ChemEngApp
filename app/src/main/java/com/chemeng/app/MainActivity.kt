@@ -32,6 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,11 +53,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.chemeng.app.navigation.AppNavHost
+import com.chemeng.app.navigation.LocalFlowSubMode
+import com.chemeng.app.navigation.LocalThermoMode
+import com.chemeng.app.navigation.LocalToolSubMode
 import com.chemeng.app.navigation.ROUTE_CONVERTER
 import com.chemeng.app.navigation.ROUTE_FLOW
 import com.chemeng.app.navigation.ROUTE_STEAM
@@ -117,21 +120,25 @@ fun ChemEngAppMain() {
         else -> ROUTE_CONVERTER
     }
 
-    val subModeItems = when (currentTab) {
-        ROUTE_FLOW -> listOf(
-            SubModeItem("Pipe Flow", { Icon(painterResource(R.drawable.ic_pipe), contentDescription = "Pipe Flow") }, ROUTE_FLOW_PIPE),
-            SubModeItem("Pump Sizing", { Icon(painterResource(R.drawable.ic_water_pump), contentDescription = "Pump Sizing") }, ROUTE_FLOW_PUMP),
-            SubModeItem("Valves", { Icon(painterResource(R.drawable.ic_valve), contentDescription = "Valves") }, ROUTE_FLOW_VALVES)
-        )
-        ROUTE_STEAM -> listOf(
-            SubModeItem("Steam", { Icon(Icons.Default.DeviceThermostat, contentDescription = "Steam") }, ROUTE_STEAM_SUB),
-            SubModeItem("Psychrometrics", { Icon(Icons.Default.Air, contentDescription = "Psychrometrics") }, ROUTE_PSYCHRO),
-            SubModeItem("Fluid Est.", { Icon(Icons.Default.Science, contentDescription = "Fluid Property Estimation") }, ROUTE_FLUID_EST)
-        )
-        ROUTE_TOOL -> listOf(
-            SubModeItem("Heat Exchanger", { Icon(painterResource(R.drawable.ic_heat_exchanger), contentDescription = "Heat Exchanger") }, ROUTE_HEX)
-        )
-        else -> emptyList()
+    val onDrawerOpen: () -> Unit = remember { { scope.launch { drawerState.open() } } }
+
+    val subModeItems = remember(currentTab) {
+        when (currentTab) {
+            ROUTE_FLOW -> listOf(
+                SubModeItem("Pipe Flow", { Icon(painterResource(R.drawable.ic_pipe), contentDescription = "Pipe Flow") }, ROUTE_FLOW_PIPE),
+                SubModeItem("Valves", { Icon(painterResource(R.drawable.ic_valve), contentDescription = "Valves") }, ROUTE_FLOW_VALVES),
+                SubModeItem("Pump Sizing", { Icon(painterResource(R.drawable.ic_water_pump), contentDescription = "Pump Sizing") }, ROUTE_FLOW_PUMP)
+            )
+            ROUTE_STEAM -> listOf(
+                SubModeItem("Steam", { Icon(Icons.Default.DeviceThermostat, contentDescription = "Steam") }, ROUTE_STEAM_SUB),
+                SubModeItem("Psychrometrics", { Icon(Icons.Default.Air, contentDescription = "Psychrometrics") }, ROUTE_PSYCHRO),
+                SubModeItem("Fluid Est.", { Icon(Icons.Default.Science, contentDescription = "Fluid Property Estimation") }, ROUTE_FLUID_EST)
+            )
+            ROUTE_TOOL -> listOf(
+                SubModeItem("Heat Exchanger", { Icon(painterResource(R.drawable.ic_heat_exchanger), contentDescription = "Heat Exchanger") }, ROUTE_HEX)
+            )
+            else -> emptyList()
+        }
     }
 
     ModalNavigationDrawer(
@@ -157,8 +164,8 @@ fun ChemEngAppMain() {
                         label = { Text("Converter") },
                         selected = currentTab == ROUTE_CONVERTER,
                         onClick = {
-                            navController.navigateWithState(ROUTE_CONVERTER, currentRoute)
                             scope.launch { drawerState.close() }
+                            navController.navigateWithState(ROUTE_CONVERTER, currentRoute)
                         },
                         modifier = Modifier.padding(horizontal = 12.dp)
                     )
@@ -198,8 +205,8 @@ fun ChemEngAppMain() {
                         Column {
                             listOf(
                                 Pair("Pipe Flow", ROUTE_FLOW_PIPE),
-                                Pair("Pump Sizing", ROUTE_FLOW_PUMP),
-                                Pair("Valves", ROUTE_FLOW_VALVES)
+                                Pair("Valves", ROUTE_FLOW_VALVES),
+                                Pair("Pump Sizing", ROUTE_FLOW_PUMP)
                             ).forEach { (label, route) ->
                                 val mode = when (route) {
                                     ROUTE_FLOW_PIPE -> FlowSubMode.PIPE
@@ -213,10 +220,10 @@ fun ChemEngAppMain() {
                                     selected = subSelected,
                                     onClick = {
                                         mode?.let { flowSubMode = it }
+                                        scope.launch { drawerState.close() }
                                         if (currentTab != ROUTE_FLOW) {
                                             navController.navigateWithState(route, currentRoute)
                                         }
-                                        scope.launch { drawerState.close() }
                                     },
                                     modifier = Modifier.padding(start = 40.dp, end = 12.dp)
                                 )
@@ -274,10 +281,10 @@ fun ChemEngAppMain() {
                                     selected = subSelected,
                                     onClick = {
                                         mode?.let { thermoMode = it }
+                                        scope.launch { drawerState.close() }
                                         if (currentTab != ROUTE_STEAM) {
                                             navController.navigateWithState(route, currentRoute)
                                         }
-                                        scope.launch { drawerState.close() }
                                     },
                                     modifier = Modifier.padding(start = 40.dp, end = 12.dp)
                                 )
@@ -330,10 +337,10 @@ fun ChemEngAppMain() {
                                     selected = subSelected,
                                     onClick = {
                                         mode?.let { toolSubMode = it }
+                                        scope.launch { drawerState.close() }
                                         if (currentTab != ROUTE_TOOL) {
                                             navController.navigateWithState(route, currentRoute)
                                         }
-                                        scope.launch { drawerState.close() }
                                     },
                                     modifier = Modifier.padding(start = 40.dp, end = 12.dp)
                                 )
@@ -413,17 +420,20 @@ fun ChemEngAppMain() {
                 }
             }
         ) { innerPadding ->
-            AppNavHost(
-                navController = navController,
-                onDrawerOpen = { scope.launch { drawerState.open() } },
-                flowSubMode = flowSubMode,
-                thermoMode = thermoMode,
-                toolSubMode = toolSubMode,
-                modifier = Modifier.padding(
-                    top = innerPadding.calculateTopPadding(),
-                    bottom = innerPadding.calculateBottomPadding()
+            CompositionLocalProvider(
+                LocalFlowSubMode provides flowSubMode,
+                LocalThermoMode provides thermoMode,
+                LocalToolSubMode provides toolSubMode
+            ) {
+                AppNavHost(
+                    navController = navController,
+                    onDrawerOpen = onDrawerOpen,
+                    modifier = Modifier.padding(
+                        top = innerPadding.calculateTopPadding(),
+                        bottom = innerPadding.calculateBottomPadding()
+                    )
                 )
-            )
+            }
         }
 
         if (showSettings) {

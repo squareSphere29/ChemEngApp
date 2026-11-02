@@ -1,6 +1,5 @@
 package com.chemeng.app.ui.flow
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +29,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chemeng.app.R
 import com.chemeng.app.data.conversion.ConversionUnit
+import com.chemeng.app.data.flow.ValvePresets
 import com.chemeng.app.data.fluid.FluidDefaults
+import com.chemeng.app.data.fluid.FluidPreset
+import com.chemeng.app.navigation.LocalFlowSubMode
 import com.chemeng.app.ui.components.FlowResultCard
 import com.chemeng.app.ui.components.FluidPresetSelector
 import com.chemeng.app.ui.components.NumberField
@@ -36,7 +40,7 @@ import com.chemeng.app.ui.components.UnitDropdown
 
 @Composable
 fun FlowScreen(
-    subMode: FlowSubMode = FlowSubMode.PIPE,
+    subMode: FlowSubMode = LocalFlowSubMode.current,
     onDrawerOpen: () -> Unit = {},
     viewModel: FlowViewModel = viewModel()
 ) {
@@ -59,7 +63,6 @@ fun FlowScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PipeFlowContent(viewModel: FlowViewModel, padding: PaddingValues) {
     val state by viewModel.state.collectAsState()
@@ -125,17 +128,23 @@ private fun PipeFlowContent(viewModel: FlowViewModel, padding: PaddingValues) {
             Spacer(Modifier.height(10.dp))
         }
 
+        val tpLiquidPresets = remember(state.customPresets) { FluidDefaults.liquidPresets + state.customPresets.filter { !it.isGas } }
+        val tpGasPresets = remember(state.customPresets) { FluidDefaults.gasPresets + state.customPresets.filter { it.isGas } }
+        val singlePresets = remember(state.customPresets) { if (state.flowMedium == FlowMedium.GAS) FluidDefaults.gasPresets + state.customPresets.filter { it.isGas } else FluidDefaults.liquidPresets + state.customPresets.filter { !it.isGas } }
+
         // Phase-specific Inputs
         if (state.flowMedium == FlowMedium.TWO_PHASE) {
             Text("Gas Mass Fraction (Quality)", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            NumberField(state.tpQuality, { viewModel.setTpQuality(it) }, "Quality x", modifier = Modifier.fillMaxWidth(), supportingText = "required (0=liq, 1=gas)")
+            NumberField(state.tpQuality, { viewModel.setTpQuality(it) }, "Quality x", modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Liquid Phase", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    FluidPresetSelector(FluidDefaults.liquidPresets, state.tpLiquidPresetName, { viewModel.setTpLiquidPreset(it) })
+                    Column(Modifier.fillMaxWidth()) {
+                        FluidPresetSelector(tpLiquidPresets, state.tpLiquidPresetName, { viewModel.setTpLiquidPreset(it) })
+                    }
                     if (state.tpLiquidPresetName == "Custom") {
                         Spacer(Modifier.height(8.dp))
                         NumberField(state.tpCustomLiquidDensity, { viewModel.setTpCustomLiquidDensity(it) }, "Density", suffix = "kg/m\u00b3")
@@ -145,7 +154,9 @@ private fun PipeFlowContent(viewModel: FlowViewModel, padding: PaddingValues) {
                 Column(Modifier.weight(1f)) {
                     Text("Gas Phase", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    FluidPresetSelector(FluidDefaults.gasPresets, state.tpGasPresetName, { viewModel.setTpGasPreset(it) })
+                    Column(Modifier.fillMaxWidth()) {
+                        FluidPresetSelector(tpGasPresets, state.tpGasPresetName, { viewModel.setTpGasPreset(it) })
+                    }
                     if (state.tpGasPresetName == "Custom") {
                         Spacer(Modifier.height(8.dp))
                         NumberField(state.tpCustomGasDensity, { viewModel.setTpCustomGasDensity(it) }, "Density", suffix = "kg/m\u00b3")
@@ -154,10 +165,17 @@ private fun PipeFlowContent(viewModel: FlowViewModel, padding: PaddingValues) {
                 }
             }
         } else {
-            FluidPresetSelector(if (state.flowMedium == FlowMedium.GAS) FluidDefaults.gasPresets else FluidDefaults.liquidPresets, state.selectedPresetName, { viewModel.selectPreset(it) })
+            FluidPresetSelector(singlePresets, state.selectedPresetName, { viewModel.selectPreset(it) })
             if (state.selectedPresetName == "Custom") {
                 NumberField(state.customDensity, { viewModel.setCustomDensity(it) }, "Density", suffix = "kg/m\u00b3")
                 NumberField(state.customViscosity, { viewModel.setCustomViscosity(it) }, "Viscosity", suffix = "Pa\u00b7s")
+                if (state.customDensity.isNotEmpty() && state.customViscosity.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NumberField(state.customFluidSaveName, { viewModel.setCustomFluidSaveName(it) }, "Save as...", Modifier.weight(1f))
+                        FilledTonalButton(onClick = { viewModel.saveCustomFluid() }) { Text("Save") }
+                    }
+                }
             }
             if (state.flowMedium == FlowMedium.GAS) {
                 Spacer(Modifier.height(10.dp)); Text("Inlet Conditions", style = MaterialTheme.typography.titleMedium)
@@ -172,16 +190,29 @@ private fun PipeFlowContent(viewModel: FlowViewModel, padding: PaddingValues) {
             }
         }
 
+        // Saved custom fluids
+        if (state.customPresets.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp)); Text("Saved Fluids", style = MaterialTheme.typography.titleMedium)
+            state.customPresets.filter { it.isGas == (state.flowMedium == FlowMedium.GAS) || state.flowMedium == FlowMedium.TWO_PHASE }.forEach { p ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${p.name} (\u03C1=${p.density}, \u03BC=${p.viscosity})", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    IconButton(onClick = { viewModel.deleteCustomFluid(p.name) }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.Close, "Delete ${p.name}", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp)) }
+                }
+            }
+        }
+
         // Shared Geometry
         Spacer(Modifier.height(10.dp)); Text("Pipe Geometry", style = MaterialTheme.typography.titleMedium)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             NumberField(state.pipeDiameter, { viewModel.setPipeDiameter(it) }, "Diameter", Modifier.weight(1f))
             UnitDropdown(state.diameterUnit, FlowUnits.diameterUnits, { viewModel.setDiameterUnit(it) }, "Unit", Modifier.weight(1f))
         }
+        Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(state.pipeLength, { viewModel.setPipeLength(it) }, "Length", Modifier.weight(1f), "m", supportingText = "default=1m")
-            NumberField(state.pipeRoughness, { viewModel.setPipeRoughness(it) }, "Roughness", Modifier.weight(1f), "mm", supportingText = "default=0")
+            NumberField(state.pipeLength, { viewModel.setPipeLength(it) }, "Length", Modifier.weight(1f), "m")
+            NumberField(state.pipeRoughness, { viewModel.setPipeRoughness(it) }, "Roughness", Modifier.weight(1f), "mm")
         }
+        Text("Defaults: L = 1 m, ε = 0 mm", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
 
         if (state.flowMedium == FlowMedium.LIQUID) {
             Spacer(Modifier.height(16.dp))
@@ -197,7 +228,11 @@ private fun PipeFlowContent(viewModel: FlowViewModel, padding: PaddingValues) {
             val label = when (state.inputMode) { FlowInputMode.VELOCITY -> "Velocity"; FlowInputMode.VOLUMETRIC -> "Volumetric Flow"; else -> "Mass Flow" }
             val value = when (state.inputMode) { FlowInputMode.VELOCITY -> state.velocity; FlowInputMode.VOLUMETRIC -> state.volumetricFlow; else -> state.massFlow }
             val unit = when (state.inputMode) { FlowInputMode.VELOCITY -> state.velocityUnit; FlowInputMode.VOLUMETRIC -> state.volumetricUnit; else -> state.massUnit }
-            val units = when (state.inputMode) { FlowInputMode.VELOCITY -> FlowUnits.velocityUnits; FlowInputMode.VOLUMETRIC -> FlowUnits.volumetricUnits; else -> FlowUnits.massUnits }
+            val units = when (state.inputMode) {
+                FlowInputMode.VELOCITY -> FlowUnits.velocityUnits
+                FlowInputMode.VOLUMETRIC -> if (state.flowMedium == FlowMedium.GAS) FlowUnits.gasVolumetricUnits else FlowUnits.volumetricUnits
+                else -> FlowUnits.massUnits
+            }
             NumberField(value, { v -> when (state.inputMode) { FlowInputMode.VELOCITY -> viewModel.setVelocity(v); FlowInputMode.VOLUMETRIC -> viewModel.setVolumetricFlow(v); else -> viewModel.setMassFlow(v) } }, label, Modifier.weight(1f))
             UnitDropdown(unit, units, { u -> when (state.inputMode) { FlowInputMode.VELOCITY -> viewModel.setVelocityUnit(u); FlowInputMode.VOLUMETRIC -> viewModel.setVolumetricUnit(u); else -> viewModel.setMassUnit(u) } }, "Unit", Modifier.weight(1f))
         }
@@ -223,19 +258,20 @@ private fun HeadLossCard(headLoss: String, totalK: Double) {
 @Composable
 private fun PumpSizingContent(viewModel: FlowViewModel, padding: PaddingValues) {
     val ps by viewModel.pumpState.collectAsState()
+    val mainState by viewModel.state.collectAsState()
     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             SegmentedButton(selected = ps.medium == PumpMedium.PUMP, onClick = { viewModel.setPumpMedium(PumpMedium.PUMP) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Pump") }
             SegmentedButton(selected = ps.medium == PumpMedium.COMPRESSOR, onClick = { viewModel.setPumpMedium(PumpMedium.COMPRESSOR) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Compressor") }
         }
         Spacer(Modifier.height(10.dp))
-        if (ps.medium == PumpMedium.PUMP) PumpInputs(ps, viewModel) else CompressorInputs(ps, viewModel)
+        if (ps.medium == PumpMedium.PUMP) PumpInputs(ps, viewModel, mainState.customPresets) else CompressorInputs(ps, viewModel, mainState.customPresets)
         ps.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp)) }
     }
 }
 
 @Composable
-private fun PumpInputs(ps: PumpUiState, viewModel: FlowViewModel) {
+private fun PumpInputs(ps: PumpUiState, viewModel: FlowViewModel, customPresets: List<FluidPreset> = emptyList()) {
     if (ps.hydraulicPower.isNotEmpty()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FlowResultCard("Hydraulic Power", "${ps.hydraulicPower} kW", "", Modifier.weight(1f))
@@ -245,8 +281,9 @@ private fun PumpInputs(ps: PumpUiState, viewModel: FlowViewModel) {
         FlowResultCard("NPSH Available", "${ps.npsha} m", "", Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
     }
+    val pumpLiquidPresets = remember(customPresets) { FluidDefaults.liquidPresets + customPresets.filter { !it.isGas } }
     Text("Fluid", style = MaterialTheme.typography.titleMedium)
-    FluidPresetSelector(FluidDefaults.liquidPresets, ps.selectedPresetName, { viewModel.setPumpPreset(it) })
+    FluidPresetSelector(pumpLiquidPresets, ps.selectedPresetName, { viewModel.setPumpPreset(it) })
     if (ps.selectedPresetName == "Custom") NumberField(ps.customDensity, { viewModel.setPumpCustomDensity(it) }, "Density", suffix = "kg/m\u00b3")
     
     Spacer(Modifier.height(10.dp)); Text("Performance", style = MaterialTheme.typography.titleMedium)
@@ -273,7 +310,7 @@ private fun PumpInputs(ps: PumpUiState, viewModel: FlowViewModel) {
 }
 
 @Composable
-private fun CompressorInputs(ps: PumpUiState, viewModel: FlowViewModel) {
+private fun CompressorInputs(ps: PumpUiState, viewModel: FlowViewModel, customPresets: List<FluidPreset> = emptyList()) {
     if (ps.compressorPower.isNotEmpty()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FlowResultCard("Power Required", "${ps.compressorPower} kW", "", Modifier.weight(1f))
@@ -281,10 +318,11 @@ private fun CompressorInputs(ps: PumpUiState, viewModel: FlowViewModel) {
         }
         Spacer(Modifier.height(10.dp))
     }
-    FluidPresetSelector(FluidDefaults.gasPresets, ps.cmpSelectedPresetName, { viewModel.setCmpPreset(it) })
+    val cmpGasPresets = remember(customPresets) { FluidDefaults.gasPresets + customPresets.filter { it.isGas } }
+    FluidPresetSelector(cmpGasPresets, ps.cmpSelectedPresetName, { viewModel.setCmpPreset(it) })
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NumberField(ps.cmpFlowRate, { viewModel.setCmpFlowRate(it) }, "Flow Rate", Modifier.weight(1f))
-        UnitDropdown(ps.cmpFlowUnit, FlowUnits.volumetricUnits, { viewModel.setCmpFlowUnit(it) }, "Unit", Modifier.weight(1f))
+        UnitDropdown(ps.cmpFlowUnit, FlowUnits.gasVolumetricUnits, { viewModel.setCmpFlowUnit(it) }, "Unit", Modifier.weight(1f))
     }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NumberField(ps.inletPressure, { viewModel.setInletPressure(it) }, "Inlet P1", Modifier.weight(1f))
@@ -292,7 +330,18 @@ private fun CompressorInputs(ps: PumpUiState, viewModel: FlowViewModel) {
     }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NumberField(ps.inletTemperature, { viewModel.setInletTemperature(it) }, "Temp T1", Modifier.weight(1f))
-        UnitDropdown(ps.tempUnit, PumpUnits.tempUnits, { viewModel.setCmpTempUnit(it) }, "Unit", Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Spacer(Modifier.height(4.dp))
+            SingleChoiceSegmentedButtonRow {
+                PumpUnits.tempUnits.forEachIndexed { index, unit ->
+                    SegmentedButton(
+                        selected = ps.tempUnit.name == unit.name,
+                        onClick = { viewModel.setCmpTempUnit(unit) },
+                        shape = SegmentedButtonDefaults.itemShape(index, PumpUnits.tempUnits.size)
+                    ) { Text(unit.name) }
+                }
+            }
+        }
     }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NumberField(ps.gamma, { viewModel.setGamma(it) }, "\u03B3", Modifier.weight(1f))
@@ -303,62 +352,106 @@ private fun CompressorInputs(ps: PumpUiState, viewModel: FlowViewModel) {
 
 @Composable
 private fun ValveScreenContent(viewModel: FlowViewModel, padding: PaddingValues) {
-    val ps by viewModel.pumpState.collectAsState()
+    val vs by viewModel.valveState.collectAsState()
+    LaunchedEffect(Unit) { viewModel.carryOverFromPipeFlow() }
     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
+        // Liquid / Gas
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SegmentedButton(selected = ps.valveMode == ValveMode.CV, onClick = { viewModel.setValveMode(ValveMode.CV) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Cv Sizing") }
-            SegmentedButton(selected = ps.valveMode == ValveMode.RESTRICTION, onClick = { viewModel.setValveMode(ValveMode.RESTRICTION) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Restrictions") }
+            SegmentedButton(selected = !vs.isGas, onClick = { viewModel.setValveMedium(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Liquid") }
+            SegmentedButton(selected = vs.isGas, onClick = { viewModel.setValveMedium(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Gas") }
         }
         Spacer(Modifier.height(10.dp))
-        if (ps.valveMode == ValveMode.CV) CvSizing(ps, viewModel) else RestrictionSizing(ps, viewModel)
-    }
-}
-
-@Composable
-private fun CvSizing(ps: PumpUiState, viewModel: FlowViewModel) {
-    if (ps.cvResult.isNotEmpty()) {
-        FlowResultCard("Flow Coeff (Cv)", ps.cvResult, "", Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-    }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-        Text("Liquid only \u2014 Cv per Crane TP-410 for water at 60\u00b0F, \u0394P=1psi", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
-    }
-    Spacer(Modifier.height(8.dp))
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        NumberField(ps.valveFlowRate, { viewModel.setValveFlowRate(it) }, "Flow Rate", Modifier.weight(1f))
-        UnitDropdown(ps.valveFlowUnit, FlowUnits.volumetricUnits, { viewModel.setValveFlowUnit(it) }, "Unit", Modifier.weight(1f))
-    }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        NumberField(ps.valveSg, { viewModel.setValveSg(it) }, "SG", Modifier.weight(1f))
-        NumberField(ps.valveDeltaP, { viewModel.setValveDeltaP(it) }, "\u0394P", Modifier.weight(1f))
-        UnitDropdown(ps.valvePressUnit, PumpUnits.pressUnits, { viewModel.setValvePressUnit(it) }, "", Modifier.weight(0.7f))
-    }
-}
-
-@Composable
-private fun RestrictionSizing(ps: PumpUiState, viewModel: FlowViewModel) {
-    if (ps.restrictionResult.isNotEmpty()) {
-        FlowResultCard("Flow Rate", ps.restrictionResult, "", Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-    }
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        RestrictionType.entries.forEachIndexed { i, rt ->
-            SegmentedButton(selected = ps.restrictionType == rt, onClick = { viewModel.setRestrictionType(rt) }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(rt.name.lowercase().replaceFirstChar { it.uppercase() }) }
+        // K / Cv
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SegmentedButton(selected = vs.inputMode == ValveInputMode.K_FACTOR, onClick = { viewModel.setValveInputMode(ValveInputMode.K_FACTOR) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("K-factor") }
+            SegmentedButton(selected = vs.inputMode == ValveInputMode.CV, onClick = { viewModel.setValveInputMode(ValveInputMode.CV) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Cv") }
         }
-    }
-    Spacer(Modifier.height(8.dp))
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        NumberField(ps.restrictionPipeId, { viewModel.setRestrictionPipeId(it) }, "Pipe ID", Modifier.weight(1f))
-        NumberField(ps.restrictionOrificeId, { viewModel.setRestrictionOrificeId(it) }, "Orifice ID", Modifier.weight(1f))
-        UnitDropdown(ps.restrictionDiameterUnit, listOf(ConversionUnit("mm", "mm", 1.0, isSi = true), ConversionUnit("in", "in", 25.4)), { viewModel.setRestrictionDiameterUnit(it) }, "", Modifier.weight(0.7f))
-    }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        NumberField(ps.restrictionDeltaP, { viewModel.setRestrictionDeltaP(it) }, "\u0394P", Modifier.weight(1f))
-        UnitDropdown(ps.restrictionPressUnit, PumpUnits.pressUnits, { viewModel.setRestrictionPressUnit(it) }, "", Modifier.weight(0.7f))
-    }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        NumberField(ps.restrictionDensity, { viewModel.setRestrictionDensity(it) }, "Density", Modifier.weight(1f))
-        UnitDropdown(ps.restrictionDensityUnit, listOf(ConversionUnit("kg/m\u00b3", "kg/m\u00b3", 1.0, isSi = true), ConversionUnit("lb/ft\u00b3", "lb/ft\u00b3", 16.0185)), { viewModel.setRestrictionDensityUnit(it) }, "", Modifier.weight(0.7f))
+        Spacer(Modifier.height(10.dp))
+        // Valve preset dropdown
+        var presetExpanded by remember { mutableStateOf(false) }
+        var presetWidth by remember { mutableIntStateOf(0) }
+        val pDensity = LocalDensity.current
+        Column(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().onSizeChanged { presetWidth = it.width }) {
+                OutlinedButton(onClick = { presetExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(vs.selectedValvePresetName ?: "Select valve...", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            DropdownMenu(presetExpanded, { presetExpanded = false }, modifier = Modifier.width(with(pDensity) { presetWidth.toDp() })) {
+                ValvePresets.valves.sortedBy { it.name }.forEach { v ->
+                    DropdownMenuItem(text = { Text("${v.name} (K=${v.baseK}${if (v.typicalCv != null) ", Cv~${v.typicalCv}" else ""})") }, onClick = { viewModel.setValvePreset(v.name); presetExpanded = false })
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        // Direct K
+        if (vs.inputMode == ValveInputMode.K_FACTOR) {
+            NumberField(vs.directK, { viewModel.setValveDirectK(it) }, "K (if no preset)", Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(10.dp))
+        // Volumetric flow + unit
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField(vs.volumetricFlow, { viewModel.setValveFlowRate(it) }, "Flow rate", Modifier.weight(1f))
+            UnitDropdown(vs.flowUnit, if (vs.isGas) FlowUnits.gasVolumetricUnits else FlowUnits.volumetricUnits, { viewModel.setValveFlowUnit(it) }, "Unit", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        // Density + Viscosity
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField(vs.density, { viewModel.setValveDensity(it) }, "Density (kg/m\u00b3)", Modifier.weight(1f))
+            NumberField(vs.viscosity, { viewModel.setValveViscosity(it) }, "Viscosity (Pa\u00b7s)", Modifier.weight(1f))
+        }
+        Text("Set fluid in Pipe Flow then switch tab to carry over", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp))
+        Spacer(Modifier.height(10.dp))
+        // Pipe diameter + unit
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField(vs.pipeDiameter, { viewModel.setValveDiameter(it) }, "Pipe Diameter", Modifier.weight(1f))
+            UnitDropdown(vs.diameterUnit, FlowUnits.diameterUnits, { viewModel.setValveDiameterUnit(it) }, "Unit", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        // Cv mode: Cv/Kv unit + SG
+        if (vs.inputMode == ValveInputMode.CV) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumberField(vs.directCv, { viewModel.setValveDirectCv(it) }, "Cv / Kv", Modifier.weight(1f))
+                UnitDropdown(vs.valveCvUnit, ValveCvUnits.options, { viewModel.setValveCvUnit(it) }, "", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            NumberField(vs.sg, { viewModel.setValveSg(it) }, "SG", Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+        }
+        // Gas: upstream pressure
+        if (vs.isGas) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumberField(vs.upstreamPressure, { viewModel.setValveUpstreamPressure(it) }, "Upstream P", Modifier.weight(1f))
+                UnitDropdown(vs.pressUnit, PumpUnits.pressUnits, { viewModel.setValvePressUnit(it) }, "", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        // Results
+        if (vs.error != null) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFCDD2))) {
+                Text(vs.error!!, color = Color(0xFFB71C1C), modifier = Modifier.padding(12.dp))
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        if (vs.deltaP.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowResultCard("\u0394P", "${vs.deltaP} bar", "", Modifier.weight(1f))
+                if (vs.reynolds.isNotEmpty()) {
+                    val rc = when { vs.regime == "LAMINAR" -> Color(0xFF2E7D32); vs.regime == "TRANSITIONAL" -> Color(0xFFE65100); else -> Color(0xFFC62828) }
+                    ReCard("Reynolds Number", vs.reynolds, vs.regime, rc, Modifier.weight(1f))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            if (vs.effectiveK.isNotEmpty()) {
+                FlowResultCard("Effective K", vs.effectiveK, "", Modifier.fillMaxWidth())
+                Spacer(Modifier.height(6.dp))
+            }
+            if (vs.warning != null) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))) {
+                    Text("\u26A0 ${vs.warning!!}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE65100), modifier = Modifier.padding(12.dp))
+                }
+            }
+        }
     }
 }
 
@@ -377,9 +470,13 @@ private fun ReCard(label: String, value: String, flowRegime: String, regimeColor
 @Composable
 private fun FittingSelector(presets: List<FittingEntry>, fittings: List<FittingEntry>, onAdd: (FittingEntry) -> Unit, onRemove: (Int) -> Unit, onQty: (Int, Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
-        OutlinedTextField("", {}, readOnly = true, label = { Text("Add Fitting") }, trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.clickable { expanded = true }) }, modifier = Modifier.fillMaxWidth(), enabled = false, colors = OutlinedTextFieldDefaults.colors(disabledTextColor = MaterialTheme.colorScheme.onSurface, disabledBorderColor = MaterialTheme.colorScheme.outline))
-        DropdownMenu(expanded, { expanded = false }) {
+    var width by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }) {
+            OutlinedTextField("", {}, readOnly = true, label = { Text("Add Fitting") }, trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.clickable { expanded = true }) }, modifier = Modifier.fillMaxWidth(), enabled = false, colors = OutlinedTextFieldDefaults.colors(disabledTextColor = MaterialTheme.colorScheme.onSurface, disabledBorderColor = MaterialTheme.colorScheme.outline))
+        }
+        DropdownMenu(expanded, { expanded = false }, modifier = Modifier.width(with(density) { width.toDp() })) {
             presets.sortedBy { it.name }.forEach { f -> DropdownMenuItem(text = { Text("${f.name} (K=${f.kFactor})") }, onClick = { onAdd(f.copy(quantity = 1)); expanded = false }) }
         }
     }
@@ -387,7 +484,7 @@ private fun FittingSelector(presets: List<FittingEntry>, fittings: List<FittingE
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(f.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Text("K=${f.kFactor}", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(f.quantity.toString(), { s -> s.toIntOrNull()?.let { if (it > 0) onQty(i, it) } }, label = { Text("Qty") }, modifier = Modifier.width(72.dp), singleLine = true)
+            OutlinedTextField(f.quantity.toString(), { s -> s.toIntOrNull()?.let { if (it > 0) onQty(i, it) } }, label = { Text("Qty") }, modifier = Modifier.width(72.dp).height(64.dp), singleLine = true)
             IconButton(onClick = { onRemove(i) }) { Icon(Icons.Default.Close, "Remove", tint = MaterialTheme.colorScheme.error) }
         }
     }

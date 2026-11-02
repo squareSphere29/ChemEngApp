@@ -13,19 +13,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chemeng.app.data.tool.HexFlowType
-import com.chemeng.app.data.tool.HexResult
 import com.chemeng.app.data.tool.SideData
 import com.chemeng.app.data.tool.U_PRESETS
 import com.chemeng.app.ui.components.NumberField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolScreen(
     onToggleDrawer: () -> Unit = {},
@@ -104,16 +104,21 @@ fun ToolScreen(
             Spacer(Modifier.height(10.dp))
 
             var typeExpanded by remember { mutableStateOf(false) }
-            Box {
-                OutlinedButton(
-                    onClick = { typeExpanded = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(state.hexType.label, modifier = Modifier.weight(1f))
+            var typeWidth by remember { mutableIntStateOf(0) }
+            val typeDensity = LocalDensity.current
+            Column(Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().onSizeChanged { typeWidth = it.width }) {
+                    OutlinedButton(
+                        onClick = { typeExpanded = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(state.hexType.label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
                 DropdownMenu(
                     expanded = typeExpanded,
-                    onDismissRequest = { typeExpanded = false }
+                    onDismissRequest = { typeExpanded = false },
+                    modifier = Modifier.width(with(typeDensity) { typeWidth.toDp() })
                 ) {
                     HexFlowType.entries.forEach { type ->
                         DropdownMenuItem(
@@ -234,16 +239,21 @@ fun ToolScreen(
                 Spacer(Modifier.height(8.dp))
 
                 var presetExpanded by remember { mutableStateOf(false) }
-                Box {
-                    OutlinedButton(
-                        onClick = { presetExpanded = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Typical U values...", modifier = Modifier.weight(1f))
+                var presetWidth by remember { mutableIntStateOf(0) }
+                val presetDensity = LocalDensity.current
+                Column(Modifier.fillMaxWidth()) {
+                    Box(Modifier.fillMaxWidth().onSizeChanged { presetWidth = it.width }) {
+                        OutlinedButton(
+                            onClick = { presetExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Typical U values...", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                     DropdownMenu(
                         expanded = presetExpanded,
-                        onDismissRequest = { presetExpanded = false }
+                        onDismissRequest = { presetExpanded = false },
+                        modifier = Modifier.width(with(presetDensity) { presetWidth.toDp() })
                     ) {
                         U_PRESETS.forEach { preset ->
                             DropdownMenuItem(
